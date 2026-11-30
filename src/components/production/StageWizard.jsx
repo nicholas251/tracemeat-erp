@@ -1454,7 +1454,7 @@ export default function StageWizard({ stage, open, onClose, onCompleted, startBa
              openPartialRack={openPartialRack}
              rackCapacityLbs={rackCapacityLbs}
              isFinalRacking={isFinalRacking}
-             rackDefaultLot={stage?.input_lot_number || ""}
+             rackDefaultLot={stage?.input_lot_number || buildStageLot({ orderNumber: stage?.order_number, capabilityKey: "racking" })}
              persistedRacks={persistedRacks}
              onReleaseRack={handleReleaseRack}
              onUnreleaseRack={handleUnreleaseRack}
