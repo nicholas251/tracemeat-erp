@@ -84,7 +84,7 @@ export default function ProductionOrders() {
             const firstStepKey = sorted[0]?.capability_key;
             const yieldPct = product?.yield_percent;
             // Raw input = finished ÷ yield
-            const rawNeeded = yieldPct ? data.quantity_to_produce / (yieldPct / 100) : data.quantity_to_produce;
+            const rawNeeded = yieldPct ? parseFloat((data.quantity_to_produce / (yieldPct / 100)).toFixed(2)) : data.quantity_to_produce;
 
             if (firstStepKey === "blending" && product?.blend_batch_lbs && yieldPct) {
               totalRawInputLbs = rawNeeded;
