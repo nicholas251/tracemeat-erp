@@ -88,7 +88,7 @@ export default function ProductionOrders() {
 
             if (firstStepKey === "blending" && product?.blend_batch_lbs && yieldPct) {
               totalRawInputLbs = rawNeeded;
-            } else if (firstStepKey === "tumble" || firstStepKey === "tumbling" || firstStepKey === "mixer" || firstStepKey === "flatten") {
+            } else if (firstStepKey === "tumble" || firstStepKey === "tumbling" || firstStepKey === "mixer" || firstStepKey === "flatten" || firstStepKey === "racking_product") {
               totalRawInputLbs = rawNeeded;
             }
 
