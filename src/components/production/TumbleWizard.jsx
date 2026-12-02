@@ -75,7 +75,8 @@ export default function TumbleWizard({ stage, open, onClose, onCompleted }) {
   const spicePct = batchSize > 0 ? spicePerBatch / batchSize : 0;
   // Protein bucket is optional. Tumble-entry flows receive raw protein directly
   // (already deducted at receiving), so there may be no blend bucket to deduct.
-  const proteinBucket = product?.blend_ingredients?.[0] || null;
+  // Skip salt / spice lines in the recipe — only a protein line can pre-fill the bucket.
+  const proteinBucket = (product?.blend_ingredients || []).find((i) => i.category === "protein") || null;
 
   // Split incoming weight into chopping-sized batches.
   const batches = useMemo(() => {
@@ -90,7 +91,10 @@ export default function TumbleWizard({ stage, open, onClose, onCompleted }) {
         batch_number: i + 1,
         protein_lbs: proteinLbs,
         spice_lbs: spiceLbs,
-        total_lbs: parseFloat((proteinLbs + spiceLbs).toFixed(2)),
+        // Salt / spice is deducted and traced but NOT added to the weight passed on:
+        // the order's raw weight is planned on protein alone, so adding it would inflate
+        // the calculated cooked weight and leave phantom leftover at packing.
+        total_lbs: proteinLbs,
       });
       remaining -= proteinLbs;
     }
