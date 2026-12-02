@@ -73,6 +73,9 @@ export default function TumbleWizard({ stage, open, onClose, onCompleted }) {
   const batchSize = Number(product?.tumble_batch_lbs) || Number(product?.blend_batch_lbs) || 0;
   const spicePerBatch = Number(product?.chop_spice_qty_lbs) || 0;
   const spicePct = batchSize > 0 ? spicePerBatch / batchSize : 0;
+  // A spice mix is assigned but no amount per batch is set: releasing would skip the
+  // spice deduction entirely, so the batches stay locked until the product is fixed.
+  const spiceQtyMissing = !!product?.chop_spice_mix_id && spicePerBatch <= 0;
   // Protein bucket is optional. Tumble-entry flows receive raw protein directly
   // (already deducted at receiving), so there may be no blend bucket to deduct.
   const proteinBucket = product?.blend_ingredients?.[0] || null;
@@ -317,6 +320,11 @@ export default function TumbleWizard({ stage, open, onClose, onCompleted }) {
             <div className="flex items-center gap-2 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-3">
               <AlertCircle className="w-4 h-4 shrink-0" />
               No chopping batch size set on this product — set "Total Batch Size" under the Chopping tab.
+            </div>
+          ) : spiceQtyMissing ? (
+            <div className="flex items-center gap-2 text-sm text-destructive bg-destructive/5 border border-destructive/30 rounded-lg px-3 py-3">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              This product uses {product.chop_spice_mix_name || "a spice mix"} but has no spice amount per batch, so it can't be deducted. Set the spice quantity on the product in Products, then reopen this card.
             </div>
           ) : (
             <>
