@@ -36,7 +36,7 @@ function mdy(date) {
   return dd ? `${mm}/${dd}/${yyyy}` : "";
 }
 
-export async function generateBillOfLading(orderId, shipFrom) {
+export async function generateBillOfLading(orderId, shipFrom, shipDate) {
   const order = await base44.entities.SalesOrder.get(orderId);
   const customer = order.customer_id ? await base44.entities.Customer.get(order.customer_id) : null;
   const doc = new jsPDF();
@@ -60,7 +60,7 @@ export async function generateBillOfLading(orderId, shipFrom) {
   doc.text(`Date: ${today}`, 140, y);
   y += 6;
   doc.text(`Sales Order: ${order.order_number || order.id.slice(-6)}`, 14, y);
-  doc.text(`Route: ${order.route || "—"}   Ship Date: ${today}`, 140, y);
+  doc.text(`Route: ${order.route || "—"}   Ship Date: ${shipDate ? mdy(shipDate) : today}`, 140, y);
   y += 10;
 
   doc.setFont(undefined, "bold").text("SHIP FROM", 14, y).text("SHIP TO / CONSIGNEE", 110, y);
