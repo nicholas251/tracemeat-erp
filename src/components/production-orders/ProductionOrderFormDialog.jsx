@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import InventoryShortageCheck from "./InventoryShortageCheck";
 import ProductSearchSelect from "./ProductSearchSelect";
+import CarryOverDecision from "./CarryOverDecision";
 import { calcBlendBatchCount } from "@/lib/blendBatchMath";
 import { localDateStr } from "@/lib/localDate";
 
@@ -59,6 +60,21 @@ export default function ProductionOrderFormDialog({ open, onClose, onSave, order
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
   });
+
+  // Open carry-over from earlier runs of this product that no order has claimed yet.
+  // The person creating the order must add each one to this run or push it off.
+  const [carryDecisions, setCarryDecisions] = useState({});
+  useEffect(() => { setCarryDecisions({}); }, [form.product_id, open]);
+  const { data: openCarryOvers = [] } = useQuery({
+    queryKey: ["orderFormCarryOvers", form.product_id],
+    queryFn: async () => {
+      const rows = await base44.entities.UnfinishedCase.filter({ status: "open", product_id: form.product_id });
+      return rows.filter(c => !c.planned_order_id);
+    },
+    enabled: open && !order && !!form.product_id,
+    staleTime: 0,
+  });
+  const carryPending = !order && openCarryOvers.some(c => !carryDecisions[c.id]);
 
   const selectedProduct = freshProductData || products.find(p => p.id === form.product_id);
   const unitLabel = selectedProduct?.finished_product_unit || "cases";
@@ -145,6 +161,7 @@ export default function ProductionOrderFormDialog({ open, onClose, onSave, order
     if (!form.order_number || !form.product_id || !form.quantity_to_produce) return;
     // An order with no flow gets no step cards and can never be run.
     if (!order && !form.flow_id) return;
+    if (carryPending) return;
     if (submitLock.current || saving) return;
     submitLock.current = true;
     onSave({
@@ -155,6 +172,13 @@ export default function ProductionOrderFormDialog({ open, onClose, onSave, order
       // New orders use standardized, auto-generated stage lots. Existing orders being
       // edited keep whatever flag they already had (don't retroactively change them).
       uses_standard_lots: order ? form.uses_standard_lots : true,
+      ...(order ? {} : {
+        carryover_decisions: openCarryOvers.map(c => ({
+          id: c.id,
+          decision: carryDecisions[c.id],
+          deferred_order_ids: c.deferred_order_ids || [],
+        })),
+      }),
     });
   };
 
@@ -335,6 +359,14 @@ export default function ProductionOrderFormDialog({ open, onClose, onSave, order
             )}
           </div>
 
+          {!order && (
+            <CarryOverDecision
+              carryOvers={openCarryOvers}
+              decisions={carryDecisions}
+              onChange={(id, decision) => setCarryDecisions(d => ({ ...d, [id]: decision }))}
+            />
+          )}
+
           {selectedProduct && (isTumbleFlow ? tumbleRawInputLbs : rawInputLbs) > 0 && (
            <InventoryShortageCheck
              product={selectedProduct}
@@ -364,7 +396,7 @@ export default function ProductionOrderFormDialog({ open, onClose, onSave, order
 
         <DialogFooter className="gap-2 mt-4">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={handleSave} disabled={saving || !form.order_number || !form.product_id || !form.quantity_to_produce || (!order && !form.flow_id)}>
+          <Button onClick={handleSave} disabled={saving || carryPending || !form.order_number || !form.product_id || !form.quantity_to_produce || (!order && !form.flow_id)}>
             {saving ? "Saving..." : `${order ? "Update" : "Create"} Order`}
           </Button>
         </DialogFooter>

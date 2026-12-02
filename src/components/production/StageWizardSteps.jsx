@@ -281,6 +281,7 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
         <CarryOverPicker
           productId={product?.id}
           category={product?.category}
+          orderId={stage?.order_id}
           selectedIds={form.carryover_ids || []}
           onChange={(ids, records) => {
             const addedLbs = records.reduce((s, r) => s + (r.lbs || 0), 0);

@@ -11,16 +11,33 @@ import { Layers } from "lucide-react";
 // packable weight. Original expiry is preserved on the carry-over record.
 // Carry-overs from OTHER products in the same category are also offered, so leftover
 // cases can be packed as something else.
-export default function CarryOverPicker({ productId, category, selectedIds = [], onChange }) {
+export default function CarryOverPicker({ productId, category, orderId, selectedIds = [], onChange }) {
   const { data: carryOvers = [] } = useQuery({
-    queryKey: ["openCarryOvers", productId, category],
+    queryKey: ["openCarryOvers", productId, category, orderId],
     queryFn: async () => {
       const open = await base44.entities.UnfinishedCase.filter({ status: "open" }, "-created_date", 200);
-      return open.filter(c => c.product_id === productId || (category && c.category === category));
+      return open
+        .filter(c => c.product_id === productId || (category && c.category === category))
+        // Claimed for another order, or pushed off by this order's creator → not offered here.
+        .filter(c => !c.planned_order_id || c.planned_order_id === orderId)
+        .filter(c => !(c.deferred_order_ids || []).includes(orderId));
     },
     enabled: !!productId,
     staleTime: 0,
   });
+
+  // Carry-over the order's creator confirmed for this run opens already ticked.
+  const autoApplied = React.useRef(false);
+  React.useEffect(() => {
+    if (autoApplied.current || carryOvers.length === 0) return;
+    autoApplied.current = true;
+    const next = [...new Set([
+      ...selectedIds,
+      ...carryOvers.filter(c => orderId && c.planned_order_id === orderId).map(c => c.id),
+    ])];
+    if (next.length !== selectedIds.length) onChange(next, carryOvers.filter(c => next.includes(c.id)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carryOvers]);
 
   if (!productId || carryOvers.length === 0) return null;
 
@@ -54,6 +71,7 @@ export default function CarryOverPicker({ productId, category, selectedIds = [],
                   <div className="flex justify-between">
                     <span className="font-semibold">{(c.lbs || 0).toFixed(2)} lbs</span>
                     <span className="text-xs text-muted-foreground">
+                      {c.planned_order_id === orderId && orderId ? "Planned for this run · " : ""}
                       {c.product_id !== productId ? `${c.product_name} · ` : ""}#{c.source_order_number || "—"}
                     </span>
                   </div>

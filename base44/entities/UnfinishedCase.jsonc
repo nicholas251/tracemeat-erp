@@ -63,8 +63,26 @@
         "open",
         "consumed"
       ],
+      "enumColors": [
+        "yellow",
+        "green"
+      ],
       "default": "open",
       "description": "open = waiting to be packed later; consumed = added back into a production run"
+    },
+    "planned_order_id": {
+      "type": "string",
+      "description": "ProductionOrder ID whose creator confirmed this carry-over goes into that run. Packing for that order pre-selects it; other orders no longer see it."
+    },
+    "planned_order_number": {
+      "type": "string"
+    },
+    "deferred_order_ids": {
+      "type": "array",
+      "description": "ProductionOrder IDs whose creator pushed this carry-over off to a later run. Hidden at packing for those orders.",
+      "items": {
+        "type": "string"
+      }
     },
     "consumed_order_id": {
       "type": "string",

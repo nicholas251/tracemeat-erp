@@ -67,12 +67,20 @@ export default function ProductionOrders() {
 
   const createMutation = useMutation({
     mutationFn: async (data) => {
+      const { carryover_decisions = [], ...orderFields } = data;
       const orderData = {
-        ...data,
+        ...orderFields,
         flow_id: data.flow_id || "",
         flow_name: data.flow_name || "",
       };
       const order = await base44.entities.ProductionOrder.create(orderData);
+      // Record what the creator decided for each open carry-over: claimed for this run
+      // (packing pre-selects it) or pushed off (hidden at this order's packing).
+      for (const c of carryover_decisions) {
+        await base44.entities.UnfinishedCase.update(c.id, c.decision === "use"
+          ? { planned_order_id: order.id, planned_order_number: order.order_number }
+          : { deferred_order_ids: [...c.deferred_order_ids, order.id] });
+      }
       // Create locked stages from flow
       if (data.flow_id) {
         const flow = flows.find(f => f.id === data.flow_id);
@@ -214,6 +222,11 @@ export default function ProductionOrders() {
   const deleteMutation = useMutation({
     mutationFn: async (id) => {
       await restoreOrderInventory(id);
+      // Free any carry-over that was claimed for this order so the next order is asked again.
+      await base44.entities.UnfinishedCase.updateMany(
+        { planned_order_id: id, status: "open" },
+        { $set: { planned_order_id: "", planned_order_number: "" } }
+      );
       await base44.entities.ProductionOrder.delete(id);
     },
     onSuccess: () => {
