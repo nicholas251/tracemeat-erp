@@ -52,7 +52,10 @@ export default function Receiving() {
   }, []);
   const isDone = (p) => ["received", "closed", "archived"].includes(p.status);
   const isArchived = (p) => isDone(p) && (!p.received_at || now - new Date(p.received_at).getTime() >= ARCHIVE_AFTER_MS);
-  const pendingPOs = pos.filter(p => !isArchived(p) && p.status !== "draft");
+  // Soonest expected delivery first; orders with no expected date go last.
+  const pendingPOs = pos
+    .filter(p => !isArchived(p) && p.status !== "draft")
+    .sort((a, b) => (a.expected_delivery_date || "9999").localeCompare(b.expected_delivery_date || "9999"));
   const archivedPOs = pos.filter(isArchived).sort((a, b) => (b.received_at || b.updated_date || "").localeCompare(a.received_at || a.updated_date || ""));
   const [tab, setTab] = useState("active");
 
