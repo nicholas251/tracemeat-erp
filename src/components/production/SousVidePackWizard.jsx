@@ -22,7 +22,7 @@ function rawLotUse(row, lbs, rackNum, rackLot) {
   });
 }
 
-const RACK_LBS = 610;
+const RACK_LBS = 1200;
 const GAYLORD_LBS = 1000;
 const RACKS_PER_COOK_BATCH = 3;
 
@@ -1057,7 +1057,7 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
               <div className="space-y-1.5">
                 <Label className="text-sm font-semibold">Actual Weight (lbs)</Label>
                 <Input
-                  type="number" step="1" min="1" max="610"
+                  type="number" step="1" min="1" max={RACK_LBS}
                   value={editForm.lbs || ""}
                   onChange={e => setEditForm(f => ({ ...f, lbs: parseFloat(e.target.value) || 0 }))}
                   className="h-11"
