@@ -8,6 +8,7 @@ import { Thermometer, Layers, AlertCircle, Loader2, CheckCircle2 } from "lucide-
 import TumbleBatchCard from "./TumbleBatchCard";
 import { buildStageLot } from "@/lib/stageLot";
 import { tagConsumedLots } from "@/lib/consumedLots";
+import { StageOrderContext } from "@/lib/stockHolds";
 
 /**
  * TumbleWizard — clean, self-contained tumbling flow.
@@ -297,6 +298,7 @@ export default function TumbleWizard({ stage, open, onClose, onCompleted }) {
   const releasedCount = batches.filter((b) => releasedBatches[b.batch_number]).length;
 
   return (
+    <StageOrderContext.Provider value={stage?.order_id || null}>
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="w-full max-w-2xl max-h-[95vh] sm:max-h-[90vh] overflow-hidden flex flex-col p-0">
         {/* Header */}
@@ -392,5 +394,6 @@ export default function TumbleWizard({ stage, open, onClose, onCompleted }) {
         </div>
       </DialogContent>
     </Dialog>
+    </StageOrderContext.Provider>
   );
 }

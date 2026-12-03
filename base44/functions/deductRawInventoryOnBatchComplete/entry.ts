@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.49';
+import { heldByOthers, consumeHolds } from "../../shared/stockHolds.ts";
 
 /**
  * Deducts raw inventory (RawInventory lots) for a completed blending stage.
@@ -19,6 +20,12 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Missing or empty ingredients array' }, { status: 400 });
     }
 
+    // Stock other production orders are holding is off limits to this one.
+    const stage = stage_id
+      ? await base44.asServiceRole.entities.ProductionStage.filter({ id: stage_id }).then(r => r?.[0])
+      : null;
+    const orderId = stage?.order_id || null;
+
     const results = [];
 
     for (const ing of ingredients) {
@@ -37,6 +44,7 @@ Deno.serve(async (req) => {
       // holds and a retry never double-deducts. (Previously we deducted greedily
       // and reported a shortfall AFTER already committing partial writes.)
       // ══════════════════════════════════════════════════════════════════════
+      const held = await heldByOthers(base44, orderId, { bucket_id });
       let remaining = parseFloat(Number(actual_lbs).toFixed(2));
       const plan = []; // { id, liveAvail, deduct }
       const usedLotIds = new Set();
@@ -51,7 +59,7 @@ Deno.serve(async (req) => {
         if (!lot) continue;
         usedLotIds.add(lot.id);
         const liveAvail = Number(lot.available_qty) || 0;
-        const deduct = parseFloat(Math.min(Number(a.actual_lbs) || 0, remaining, liveAvail).toFixed(2));
+        const deduct = parseFloat(Math.min(Number(a.actual_lbs) || 0, remaining, liveAvail - (held[lot.id] || 0)).toFixed(2));
         if (deduct <= 0) continue;
         plan.push({ id: lot.id, liveAvail, deduct, lot });
         remaining = parseFloat((remaining - deduct).toFixed(2));
@@ -79,7 +87,7 @@ Deno.serve(async (req) => {
         for (const lot of lots) {
           if (remaining <= 0) break;
           const liveAvail = Number(lot.available_qty) || 0;
-          const deduct = parseFloat(Math.min(liveAvail, remaining).toFixed(2));
+          const deduct = parseFloat(Math.min(liveAvail - (held[lot.id] || 0), remaining).toFixed(2));
           if (deduct <= 0) continue;
           plan.push({ id: lot.id, liveAvail, deduct, lot });
           remaining = parseFloat((remaining - deduct).toFixed(2));
@@ -117,6 +125,7 @@ Deno.serve(async (req) => {
         received_date: p.lot.received_date || "",
         lbs: p.deduct,
       }));
+      await consumeHolds(base44, orderId, consumed_lots);
       results.push({ bucket_name: bucket_name || bucket_id, requested_lbs: actual_lbs, shortfall: 0, committed: true, consumed_lots });
     }
 

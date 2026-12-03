@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { base44 } from "@/api/base44Client";
+import { freeMixesForOrder, useStageOrderId } from "@/lib/stockHolds";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -24,12 +24,12 @@ import { CheckCircle2, AlertCircle, FlaskConical, PlusCircle, Trash2 } from "luc
  *   disabled     – boolean
  */
 export default function SpiceMixLotPicker({ label, requiredLbs, value = {}, onChange, disabled, filterSpiceMixId, shortNotes, onShortNotesChange }) {
+  // Spice mix held for other production orders is left out of what can be picked here.
+  const orderId = useStageOrderId();
   const { data: allSpiceMixes = [], isLoading } = useQuery({
     queryKey: ["spiceMixesActive", filterSpiceMixId || ""],
     // The product's assigned mix always shows, even if it was archived.
-    queryFn: () => filterSpiceMixId
-      ? base44.entities.SpiceMix.filter({ id: filterSpiceMixId })
-      : base44.entities.SpiceMix.filter({ status: "active" }),
+    queryFn: () => freeMixesForOrder(orderId, filterSpiceMixId ? { id: filterSpiceMixId } : { status: "active" }),
     staleTime: 0,
     gcTime: 0,
     refetchOnMount: "always",

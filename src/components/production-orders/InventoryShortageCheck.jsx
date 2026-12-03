@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { fetchOtherHolds } from "@/lib/stockHolds";
 
 // ─── Create Bucket inline dialog ─────────────────────────────────────────────
 function CreateBucketDialog({ open, onClose, onCreated, suggestedName, category }) {
@@ -144,7 +145,7 @@ function CureCasingConfigDialog({ open, onClose, product, allBuckets, onSaved })
   );
 }
 
-export default function InventoryShortageCheck({ product: productProp, rawInputLbs, numBatches, isTumbleFlow, onProductUpdated }) {
+export default function InventoryShortageCheck({ product: productProp, rawInputLbs, numBatches, isTumbleFlow, orderId, onProductUpdated }) {
   const queryClient = useQueryClient();
   const [createBucketFor, setCreateBucketFor] = useState(null);
   const [showCureCasingConfig, setShowCureCasingConfig] = useState(false);
@@ -173,6 +174,14 @@ export default function InventoryShortageCheck({ product: productProp, rawInputL
     enabled: !!product,
   });
 
+  // Stock already set aside for other production orders is not available to this one.
+  const { data: held = {} } = useQuery({
+    queryKey: ["stockHoldsOther", orderId || "new"],
+    queryFn: () => fetchOtherHolds(orderId, {}),
+    enabled: !!product && rawInputLbs > 0,
+    staleTime: 0,
+  });
+
   if (!product || rawInputLbs <= 0) return null;
 
   if (isLoading) {
@@ -188,7 +197,7 @@ export default function InventoryShortageCheck({ product: productProp, rawInputL
   const availableForBucket = (bucketId) =>
     rawInventory
       .filter(lot => lot.bucket_id === bucketId && !["depleted", "quarantined", "expired"].includes(lot.status) && (lot.available_qty || 0) > 0)
-      .reduce((s, l) => s + (l.available_qty || 0), 0);
+      .reduce((s, l) => s + Math.max(0, (l.available_qty || 0) - (held[l.id] || 0)), 0);
 
   // ── 1. Blending ingredients (from product.blend_ingredients) ──
   const blendIngredients = product.blend_ingredients || [];
@@ -217,7 +226,7 @@ export default function InventoryShortageCheck({ product: productProp, rawInputL
   if (!isTumbleFlow && product.chop_spice_mix_id) {
     const spiceNeeded = parseFloat(((product.chop_spice_qty_lbs || 0) * numChopBatches).toFixed(2));
     // SpiceMix available_qty_lbs
-    const spiceAvail = parseFloat((spiceMixData?.available_qty_lbs || 0).toFixed(2));
+    const spiceAvail = parseFloat(Math.max(0, (spiceMixData?.available_qty_lbs || 0) - (held[`mix:${product.chop_spice_mix_id}`] || 0)).toFixed(2));
     spiceChecks.push({
       stage: "Chopping",
       name: product.chop_spice_mix_name || "Spice Mix",

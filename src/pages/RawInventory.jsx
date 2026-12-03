@@ -11,6 +11,7 @@ import { Settings, Search, Beef, FlaskConical, Package, Unlink, Plus, Pencil, Pa
 import { format } from "date-fns";
 import PageHeader from "@/components/shared/PageHeader";
 import StatusBadge from "@/components/shared/StatusBadge";
+import LotHeldNote from "@/components/inventory/LotHeldNote";
 import BucketFormDialog from "@/components/inventory/BucketFormDialog";
 import TestAmountDialog from "@/components/inventory/TestAmountDialog";
 import EditLotsDialog from "@/components/inventory/EditLotsDialog";
@@ -178,7 +179,7 @@ function LotLedger({ allLots, buckets }) {
                   <TableCell className="text-sm">{lot.supplier || "—"}</TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">{lot.po_number || "—"}</TableCell>
                   <TableCell className="text-sm font-semibold">{lot.quantity?.toLocaleString()} {lot.unit}</TableCell>
-                  <TableCell className="text-sm font-semibold text-chart-2">{lot.available_qty?.toLocaleString()} {lot.unit}</TableCell>
+                  <TableCell className="text-sm font-semibold text-chart-2">{lot.available_qty?.toLocaleString()} {lot.unit}<LotHeldNote lotId={lot.id} /></TableCell>
                   <TableCell>
                     {lot.expiry_date ? (
                       <span className={`text-xs font-medium ${isExpiringSoon(lot.expiry_date) ? "text-accent" : "text-muted-foreground"}`}>

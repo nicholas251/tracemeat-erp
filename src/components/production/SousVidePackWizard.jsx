@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { lotsForOrder, freeLotsForOrder } from "@/lib/stockHolds";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,7 +42,8 @@ function buildLotEntry(rawRow) {
   return {
     raw_inventory_id: rawRow.id,
     lot_number: rawRow.lot_number || "",
-    remaining_qty: rawRow.available_qty ?? 0,
+    // What this order may still take: stock held for other orders is left out.
+    remaining_qty: rawRow.free_qty ?? rawRow.available_qty ?? 0,
   };
 }
 
@@ -183,7 +185,7 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
   const { data: rawInventory = [], refetch: refetchInventory } = useQuery({
     queryKey: ["rawInventory", bucketIds.join(",")],
     queryFn: async () => {
-      const results = await Promise.all(bucketIds.map(id => base44.entities.RawInventory.filter({ bucket_id: id })));
+      const results = await Promise.all(bucketIds.map(id => freeLotsForOrder(stageData?.order_id, { bucket_id: id })));
       return results.flat();
     },
     enabled: open && bucketIds.length > 0,
@@ -275,7 +277,7 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
       for (const b of effectiveBuckets) {
         const sel = selectedLots[b.bucket_id];
         if (sel?.raw_inventory_id) {
-          const freshRow = await base44.entities.RawInventory.filter({ id: sel.raw_inventory_id }).then(r => r?.[0]);
+          const freshRow = await lotsForOrder(stageData.order_id, { id: sel.raw_inventory_id }).then(r => r?.[0]);
           initial[b.bucket_id] = buildLotEntry(freshRow || sel);
         }
       }
@@ -466,8 +468,8 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
       for (const b of effectiveBuckets) {
         const current = activeLots[b.bucket_id];
         if (current?.raw_inventory_id) {
-          const freshRow = await base44.entities.RawInventory.filter({ id: current.raw_inventory_id }).then(r => r?.[0]);
-          if (freshRow) freshActiveLots[b.bucket_id] = { raw_inventory_id: freshRow.id, lot_number: freshRow.lot_number || "", remaining_qty: freshRow.available_qty ?? 0 };
+          const freshRow = await lotsForOrder(stageData.order_id, { id: current.raw_inventory_id }).then(r => r?.[0]);
+          if (freshRow) freshActiveLots[b.bucket_id] = { raw_inventory_id: freshRow.id, lot_number: freshRow.lot_number || "", remaining_qty: freshRow.free_qty };
         }
       }
 
@@ -488,14 +490,14 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
       const newActiveLots = { ...freshActiveLots };
       const active = newActiveLots[primaryBucketId];
       const freshRow = active?.raw_inventory_id
-        ? await base44.entities.RawInventory.filter({ id: active.raw_inventory_id }).then(r => r?.[0])
+        ? await lotsForOrder(stageData.order_id, { id: active.raw_inventory_id }).then(r => r?.[0])
         : null;
       // Never pack a rack the raw lot can't cover — that would leave product with no
       // inventory behind it.
-      if (!freshRow || (freshRow.available_qty ?? 0) < lbs - 0.01) {
+      if (!freshRow || freshRow.free_qty < lbs - 0.01) {
         alert(
           `Not enough raw product on lot ${active?.lot_number || "(none)"} for this ${lbs} lb rack ` +
-          `(${freshRow?.available_qty ?? 0} lbs left). Nothing was deducted. Receive more or switch to the next lot, then retry.`
+          `(${freshRow?.free_qty ?? 0} lbs free for this order). Nothing was deducted. Receive more or switch to the next lot, then retry.`
         );
         return;
       }
@@ -504,7 +506,12 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
         available_qty: newQty,
         status: newQty <= 0 ? "depleted" : "in_use",
       });
-      newActiveLots[primaryBucketId] = { ...active, remaining_qty: newQty };
+      await base44.functions.invoke("orderStockHolds", {
+        action: "use",
+        order_id: stageData.order_id,
+        used: [{ raw_inventory_id: freshRow.id, bucket_id: freshRow.bucket_id, lbs }],
+      });
+      newActiveLots[primaryBucketId] = { ...active, remaining_qty: parseFloat((freshRow.free_qty - lbs).toFixed(2)) };
       setActiveLots(newActiveLots);
       const consumed = rawLotUse(freshRow, lbs, rackNum, lot);
 
@@ -546,22 +553,27 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
       const fromLot2 = parseFloat((lbs - fromLot1).toFixed(2));
 
       // Check the second lot can cover its share BEFORE anything is deducted.
-      const lot2Row = await base44.entities.RawInventory.filter({ id: selectedSplitLotId }).then(r => r?.[0]);
-      if (!lot2Row || (lot2Row.available_qty ?? 0) < fromLot2 - 0.01) {
+      const lot2Row = await lotsForOrder(stageData.order_id, { id: selectedSplitLotId }).then(r => r?.[0]);
+      if (!lot2Row || lot2Row.free_qty < fromLot2 - 0.01) {
         alert(
-          `Lot ${lot2Row?.lot_number || "(none)"} only has ${lot2Row?.available_qty ?? 0} lbs, but ${fromLot2} lbs are needed ` +
+          `Lot ${lot2Row?.lot_number || "(none)"} only has ${lot2Row?.free_qty ?? 0} lbs free for this order, but ${fromLot2} lbs are needed ` +
           `to finish this rack. Nothing was deducted. Pick another lot or receive more, then retry.`
         );
         return;
       }
       const lot1Row = primaryActive?.raw_inventory_id
-        ? await base44.entities.RawInventory.filter({ id: primaryActive.raw_inventory_id }).then(r => r?.[0])
+        ? await lotsForOrder(stageData.order_id, { id: primaryActive.raw_inventory_id }).then(r => r?.[0])
         : null;
       const consumed = [...rawLotUse(lot1Row, fromLot1, rackNum, lot), ...rawLotUse(lot2Row, fromLot2, rackNum, lot)];
 
       // Deplete lot 1
-      if (primaryActive?.raw_inventory_id) {
-        await base44.entities.RawInventory.update(primaryActive.raw_inventory_id, { available_qty: 0, status: "depleted" });
+      // Only this order's share comes off: anything held for another order stays on the lot.
+      if (lot1Row) {
+        const lot1NewQty = parseFloat(Math.max(0, (lot1Row.available_qty || 0) - fromLot1).toFixed(2));
+        await base44.entities.RawInventory.update(lot1Row.id, {
+          available_qty: lot1NewQty,
+          status: lot1NewQty <= 0 ? "depleted" : "in_use",
+        });
       }
 
       // Deduct from lot 2
@@ -570,10 +582,18 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
         available_qty: lot2NewQty,
         status: lot2NewQty <= 0 ? "depleted" : "in_use",
       });
+      await base44.functions.invoke("orderStockHolds", {
+        action: "use",
+        order_id: stageData.order_id,
+        used: [
+          ...(lot1Row ? [{ raw_inventory_id: lot1Row.id, bucket_id: lot1Row.bucket_id, lbs: fromLot1 }] : []),
+          { raw_inventory_id: lot2Row.id, bucket_id: lot2Row.bucket_id, lbs: fromLot2 },
+        ],
+      });
 
       const newActiveLots = {
         ...activeLots,
-        [primaryBucketId]: { raw_inventory_id: lot2Row.id, lot_number: lot2Row?.lot_number || "", remaining_qty: lot2NewQty },
+        [primaryBucketId]: { raw_inventory_id: lot2Row.id, lot_number: lot2Row?.lot_number || "", remaining_qty: parseFloat((lot2Row.free_qty - fromLot2).toFixed(2)) },
       };
       setActiveLots(newActiveLots);
 
@@ -612,7 +632,7 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
       for (const b of effectiveBuckets) {
         const sel = nextLotSelection[b.bucket_id];
         if (!sel?.raw_inventory_id) continue;
-        const freshRow = await base44.entities.RawInventory.filter({ id: sel.raw_inventory_id }).then(r => r?.[0]);
+        const freshRow = await lotsForOrder(stageData.order_id, { id: sel.raw_inventory_id }).then(r => r?.[0]);
         newActive[b.bucket_id] = buildLotEntry(freshRow || sel);
       }
       setActiveLots(newActive);

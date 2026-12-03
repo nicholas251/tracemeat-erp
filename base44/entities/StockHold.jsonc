@@ -1,0 +1,93 @@
+{
+  "name": "StockHold",
+  "type": "object",
+  "properties": {
+    "order_id": {
+      "type": "string",
+      "description": "ProductionOrder this stock is set aside for"
+    },
+    "order_number": {
+      "type": "string"
+    },
+    "product_name": {
+      "type": "string"
+    },
+    "material_type": {
+      "type": "string",
+      "enum": [
+        "protein",
+        "spice",
+        "cure",
+        "casing"
+      ],
+      "enumColors": [
+        "red",
+        "yellow",
+        "purple",
+        "blue"
+      ]
+    },
+    "bucket_id": {
+      "type": "string",
+      "description": "InventoryBucket the held lot belongs to (empty for spice mixes)"
+    },
+    "bucket_name": {
+      "type": "string",
+      "description": "Bucket or spice mix name for display"
+    },
+    "raw_inventory_id": {
+      "type": "string",
+      "description": "RawInventory lot being held (empty for spice mixes)"
+    },
+    "spice_mix_id": {
+      "type": "string",
+      "description": "SpiceMix being held, when the material is a spice mix"
+    },
+    "lot_number": {
+      "type": "string"
+    },
+    "lbs": {
+      "type": "number",
+      "description": "Pounds still held for the order. Goes down as the order uses the stock."
+    },
+    "reserved_lbs": {
+      "type": "number",
+      "description": "Pounds set aside when the order was created"
+    }
+  },
+  "required": [
+    "order_id",
+    "lbs"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

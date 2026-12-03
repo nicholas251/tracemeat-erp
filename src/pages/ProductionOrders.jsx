@@ -14,6 +14,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { isUserAdminOrSupervisor } from "@/lib/accessControl";
 import { useEntitySync } from "@/hooks/useEntitySync";
 import { restoreOrderInventory } from "@/lib/restoreOrderInventory";
+import { orderMaterialNeeds } from "@/lib/orderMaterialNeeds";
 import { flattenBatchSizes } from "@/lib/flattenStage";
 
 export default function ProductionOrders() {
@@ -198,6 +199,11 @@ export default function ProductionOrders() {
                   sub_batches: [],
                 });
               }
+            }
+            // Set this order's raw materials aside so no other order can use them.
+            const needs = orderMaterialNeeds(product, firstStepKey, totalRawInputLbs);
+            if (needs.length) {
+              await base44.functions.invoke("orderStockHolds", { action: "reserve", order_id: order.id, needs });
             }
           }
       }

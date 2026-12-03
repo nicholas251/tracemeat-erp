@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { base44 } from "@/api/base44Client";
+import { freeLotsForOrder, useStageOrderId } from "@/lib/stockHolds";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -88,9 +88,11 @@ export default function IngredientLotPicker({ ing, disabled, onChange, onConfirm
   // When a parent owns inventory (e.g. per-batch tumbling), it passes live
   // `externalRows` so every batch reads ONE shared, always-fresh source of truth.
   // Otherwise (standalone use) fetch our own copy.
+  // Stock held for other production orders is left out of what can be picked here.
+  const orderId = useStageOrderId();
   const ownQuery = useQuery({
     queryKey: ["rawInventory", ing.bucket_id, cacheKey || "default"],
-    queryFn: () => base44.entities.RawInventory.filter({ bucket_id: ing.bucket_id }),
+    queryFn: () => freeLotsForOrder(orderId, { bucket_id: ing.bucket_id }),
     enabled: !!ing.bucket_id && !disabled && externalRows === null,
     staleTime: 0,
     gcTime: 0,

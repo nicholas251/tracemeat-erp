@@ -1,0 +1,41 @@
+{
+  "name": "Release stock holds when an order ends",
+  "description": "Frees raw materials still held for a production order once it is completed, cancelled or deleted.",
+  "trigger": {
+    "config": {
+      "trigger_type": "entity",
+      "entity_name": "ProductionOrder",
+      "events": [
+        "update",
+        "delete"
+      ]
+    },
+    "condition": "${ .trigger.event_type == \"delete\" or .trigger.data.status == \"completed\" or .trigger.data.status == \"cancelled\" }"
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "release_stock_holds_when_an_order_ends",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "release_holds": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "releaseOrderStockHolds",
+            "args": {
+              "order_id": "${ .trigger.entity_id }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Release held stock",
+            "description": "Frees what the order no longer needs"
+          }
+        }
+      }
+    ]
+  }
+}

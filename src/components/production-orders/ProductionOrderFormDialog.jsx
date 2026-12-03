@@ -373,6 +373,7 @@ export default function ProductionOrderFormDialog({ open, onClose, onSave, order
              rawInputLbs={isTumbleFlow ? tumbleRawInputLbs : rawInputLbs}
              numBatches={isTumbleFlow ? numTumbleBatches : numBlendBatches}
              isTumbleFlow={isTumbleFlow}
+             orderId={order?.id}
              onProductUpdated={() => {}}
            />
           )}

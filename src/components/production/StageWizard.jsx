@@ -15,6 +15,7 @@ import { applyChopWeightOverride } from "@/lib/chopWeight";
 import { applyOvenCoolingChecks } from "@/lib/ovenCoolingChecks";
 import { localDateStr, addDaysStr } from "@/lib/localDate";
 import { uniqueCookLot } from "@/lib/cookLot";
+import { StageOrderContext, freeLotsForOrder } from "@/lib/stockHolds";
 import { deductFlattenProtein, releaseFlattenBatch, deductFryerSpice } from "@/lib/flattenStage";
 
 // ─── Stage icon map ───────────────────────────────────────────────────────────
@@ -254,7 +255,7 @@ export default function StageWizard({ stage, open, onClose, onCompleted, startBa
 
   const { data: cureInventory = [] } = useQuery({
     queryKey: ["cureInventory", cureBucket?.id],
-    queryFn: () => base44.entities.RawInventory.filter({ bucket_id: cureBucket?.id }),
+    queryFn: () => freeLotsForOrder(stage?.order_id, { bucket_id: cureBucket?.id }),
     staleTime: 0,
     gcTime: 0,
     enabled: open && capKey === "chopping" && !!cureBucket?.id,
@@ -1382,6 +1383,7 @@ export default function StageWizard({ stage, open, onClose, onCompleted, startBa
 
   // ── Render ──
   return (
+    <StageOrderContext.Provider value={stage?.order_id || null}>
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="w-full max-w-2xl max-h-[95vh] sm:max-h-[90vh] overflow-hidden flex flex-col p-0">
         {/* ── Header ── */}
@@ -1485,5 +1487,6 @@ export default function StageWizard({ stage, open, onClose, onCompleted, startBa
         </div>
       </DialogContent>
     </Dialog>
+    </StageOrderContext.Provider>
   );
 }

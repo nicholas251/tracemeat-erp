@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { filterBucketsBySpecies } from "@/lib/proteinSpecies";
+import { freeLotsForOrder, useStageOrderId } from "@/lib/stockHolds";
 
 // Shown on racking cards that are the FIRST step of a flow (no tumbling before them):
 // the operator picks the raw protein bucket that is deducted when the card completes.
@@ -17,9 +18,11 @@ export default function RackingProteinPicker({ product, value, onChange, label =
     [allBuckets, product?.category]
   );
 
+  // Stock held for other production orders is not counted.
+  const orderId = useStageOrderId();
   const { data: lots = [] } = useQuery({
     queryKey: ["rawInventory", value, "racking"],
-    queryFn: () => base44.entities.RawInventory.filter({ bucket_id: value }),
+    queryFn: () => freeLotsForOrder(orderId, { bucket_id: value }),
     enabled: !!value,
     staleTime: 0,
   });
@@ -51,7 +54,7 @@ export default function RackingProteinPicker({ product, value, onChange, label =
         </SelectContent>
       </Select>
       <p className="text-xs text-slate-700">
-        {value ? `${onHand.toFixed(1)} lbs on hand. ` : ""}
+        {value ? `${onHand.toFixed(1)} lbs available to this order. ` : ""}
         The {verb} weight is taken from this bucket, oldest lot first, when the card is completed.
       </p>
     </div>

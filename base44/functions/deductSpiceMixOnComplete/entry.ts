@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.49';
+import { heldByOthers, consumeHolds } from "../../shared/stockHolds.ts";
 
 /**
  * Deducts SpiceMix inventory (available_qty_lbs) when a stage consumes assigned spice.
@@ -19,6 +20,12 @@ Deno.serve(async (req) => {
     if (!lots || !Array.isArray(lots) || lots.length === 0) {
       return Response.json({ error: 'Missing or empty lots array' }, { status: 400 });
     }
+
+    // Spice mix other production orders are holding is off limits to this one.
+    const stage = stage_id
+      ? await base44.asServiceRole.entities.ProductionStage.filter({ id: stage_id }).then(r => r?.[0])
+      : null;
+    const orderId = stage?.order_id || null;
 
     const results = [];
 
@@ -54,9 +61,11 @@ Deno.serve(async (req) => {
       // CHECK-THEN-COMMIT: if there isn't enough, deduct NOTHING and report the
       // shortfall. Previously we deducted down to 0 and reported a shortfall after
       // the write had already committed, so a retry double-deducted.
-      if (qty - current > 0.01) {
+      const held = await heldByOthers(base44, orderId, { spice_mix_id: mix.id });
+      const free = Math.max(0, current - (held[`mix:${mix.id}`] || 0));
+      if (qty - free > 0.01) {
         console.warn(`Spice mix "${mix.name}" short by ${(qty - current).toFixed(2)} lbs — NO deduction written.`);
-        results.push({ spice_mix_id: mix.id, spice_mix_name: mix.name, deducted_lbs: 0, remaining_lbs: current, shortfall: parseFloat((qty - current).toFixed(2)), committed: false });
+        results.push({ spice_mix_id: mix.id, spice_mix_name: mix.name, deducted_lbs: 0, remaining_lbs: current, shortfall: parseFloat((qty - free).toFixed(2)), committed: false });
         continue;
       }
 
@@ -66,6 +75,7 @@ Deno.serve(async (req) => {
         available_qty_lbs: newQty,
         status: newQty <= 0 ? 'archived' : mix.status,
       });
+      await consumeHolds(base44, orderId, [{ spice_mix_id: mix.id, lbs: qty }]);
 
       // ── Also deplete the matching RawInventory "produced mix" lots (FIFO) ──
       // Producing a mix batch creates RawInventory lots (lot_number "SM-...") in a
