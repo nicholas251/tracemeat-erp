@@ -48,7 +48,7 @@ export default function SpiceMixFormDialog({ open, onClose, onSave, mix }) {
   // Fetch raw inventory to get available quantities per bucket
   const { data: rawInventory = [] } = useQuery({
     queryKey: ["raw_inventory_spice"],
-    queryFn: () => base44.entities.RawInventory.filter({ bucket_category: "spice", status: "available" }),
+    queryFn: () => base44.entities.RawInventory.filter({ bucket_category: "spice", status: { $in: ["available", "in_use"] } }),
     enabled: open,
   });
 

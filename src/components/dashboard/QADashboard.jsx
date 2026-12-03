@@ -54,7 +54,7 @@ export default function QADashboard() {
   const criticalHolds = holds.filter(h => h.severity === "critical" && (h.status === "on_hold" || h.status === "under_review")).length;
 
   const availableRawMaterials = rawMaterials.filter(r => r.status === "approved" || r.status === "in_use").length;
-  const rawInventoryLbs = rawInventory.filter(r => r.status === "available").reduce((sum, r) => sum + (r.available_qty || 0), 0);
+  const rawInventoryLbs = rawInventory.filter(r => r.status === "available" || r.status === "in_use").reduce((sum, r) => sum + (r.available_qty || 0), 0);
 
   const finishedGoodsLbs = inventory.filter(i => i.status === "available").reduce((sum, i) => sum + (i.quantity_lbs || 0), 0);
   const finishedGoodsItems = inventory.filter(i => i.status === "available").length;
