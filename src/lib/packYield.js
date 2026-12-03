@@ -1,9 +1,14 @@
 // Packing yield: what actually went into inventory (cases + splits + parked carry-over)
 // versus what came in from cooling (plus any carry-over pulled in). Packing weights vary
 // product to product, so a gain or loss is allowed and simply reported.
+// Total weight held back from racks for rework at packing (sous vide).
+export const reworkTotal = (rows) => (rows || []).reduce((s, r) => s + (Number(r.rework_lbs) || 0), 0);
+
 export function computePackYield(stage, form, product) {
   const carryoverLbs = (form.carryover_records || []).reduce((s, r) => s + (r.lbs || 0), 0);
-  const expectedLbs = parseFloat(((stage?.input_qty_lbs || 0) + carryoverLbs).toFixed(2));
+  // Rework is set aside before packing, so it is not expected in inventory.
+  const reworkLbs = parseFloat(reworkTotal(form.rack_rework).toFixed(2));
+  const expectedLbs = parseFloat(Math.max(0, (stage?.input_qty_lbs || 0) + carryoverLbs - reworkLbs).toFixed(2));
   const originalLbs = (Number(form.packages_produced) || 0) * (product?.case_weight_lbs || 0);
   const splits = Array.isArray(form.finished_product_splits) ? form.finished_product_splits : [];
   const splitLbs = splits.reduce((s, raw) => {
@@ -21,7 +26,7 @@ export function computePackYield(stage, form, product) {
   let cook = null;
   if (setYield > 0 && (stage?.input_qty_lbs || 0) > 0) {
     const rawLbs = (stage.input_qty_lbs) / (setYield / 100);
-    const actualYield = ((packedLbs - carryoverLbs) / rawLbs) * 100;
+    const actualYield = ((packedLbs + reworkLbs - carryoverLbs) / rawLbs) * 100;
     cook = {
       rawLbs: parseFloat(rawLbs.toFixed(2)),
       setYield,
@@ -32,13 +37,16 @@ export function computePackYield(stage, form, product) {
       deltaPts: parseFloat((actualYield - setYield).toFixed(1)),
     };
   }
-  return { expectedLbs, packedLbs, diffLbs, yieldPct, cook };
+  return { expectedLbs, packedLbs, diffLbs, yieldPct, cook, reworkLbs };
 }
 
 // Stamps the actual packed weight on the stage and notes any gain/loss.
 export function applyPackYield(updates, stage, form, product) {
   const y = computePackYield(stage, form, product);
   updates.output_qty_lbs = y.packedLbs;
+  if (y.reworkLbs > 0) {
+    updates.notes = [updates.notes, `Rework held back: ${y.reworkLbs} lbs`].filter(Boolean).join(" · ");
+  }
   if (Math.abs(y.diffLbs) >= 0.01) {
     const note = `Packing yield ${y.diffLbs > 0 ? "gain" : "loss"}: ${y.diffLbs > 0 ? "+" : ""}${y.diffLbs} lbs (${y.yieldPct}%)`;
     updates.notes = [updates.notes, note].filter(Boolean).join(" · ");

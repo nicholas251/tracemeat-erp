@@ -14,7 +14,7 @@ export default function FinalStep({ stage, capKey, stageLabel, resolvedBatches, 
   // ── Packaging yield ── packed weight may be more or less than what came from cooling;
   // any amount > 0 can go to inventory and the gain/loss is shown.
   const isPackagingStage = capKey === "packaging";
-  const { expectedLbs: packTotalLbs, packedLbs: packAllocatedLbs, diffLbs: packDiffLbs, yieldPct: packYieldPct, cook: packCook } =
+  const { expectedLbs: packTotalLbs, packedLbs: packAllocatedLbs, diffLbs: packDiffLbs, yieldPct: packYieldPct, cook: packCook, reworkLbs: packReworkLbs } =
     computePackYield(stage, form, product);
   const packHasOutput = packAllocatedLbs > 0;
 
@@ -79,9 +79,15 @@ export default function FinalStep({ stage, capKey, stageLabel, resolvedBatches, 
         {capKey === "packaging" && (
           <div className="space-y-1.5 pt-1">
             <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Cases (Finished Product)</span>
+              <span className="text-muted-foreground">{product?.finished_product_unit === "gaylords" ? "Gaylords" : "Cases"} (Finished Product)</span>
               <span className="font-semibold">{form.packages_produced || 0}</span>
             </div>
+            {packReworkLbs > 0 && (
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Rework (held back)</span>
+                <span className="font-semibold">{packReworkLbs.toFixed(2)} lbs</span>
+              </div>
+            )}
             <PackYieldSummary
               expectedLbs={packTotalLbs}
               packedLbs={packAllocatedLbs}

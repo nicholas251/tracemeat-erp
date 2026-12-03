@@ -9,6 +9,8 @@ import SmokehouseCookBatchBuilder from "./SmokehouseCookBatchBuilder";
 import LinkedCookBatchSummary from "./LinkedCookBatchSummary";
 import CarryOverPicker from "./CarryOverPicker";
 import UnfinishedCaseAllocator from "./UnfinishedCaseAllocator";
+import RackReworkPanel from "./wizard/RackReworkPanel";
+import { reworkTotal } from "@/lib/packYield";
 import FieldInput from "./wizard/FieldInput";
 import FinalStepComponent from "./wizard/FinalStep";
 import { ProgressBar, NavButtons } from "./wizard/WizardNav";
@@ -206,7 +208,9 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
   // Varied-weight products: one weight entry per case packed.
   const caseCount = parseInt(form.packages_produced) || 0;
   const carryoverLbs = (form.carryover_records || []).reduce((s, r) => s + (r.lbs || 0), 0);
-  const effectiveInputLbs = (stage?.input_qty_lbs || 0) + carryoverLbs;
+  // Rework held back from racks (sous vide) never reaches a gaylord or case.
+  const reworkLbs = reworkTotal(form.rack_rework);
+  const effectiveInputLbs = Math.max(0, (stage?.input_qty_lbs || 0) + carryoverLbs - reworkLbs);
   const mainCaseLbs = (Number(form.packages_produced) || 0) * caseWeightLbs;
   const splitLbs = (form.finished_product_splits || []).reduce((s, sp) => {
     const parsed = typeof sp === "string" ? JSON.parse(sp) : sp;
@@ -296,6 +300,22 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
         />
       )}
 
+      {capKey === "packaging" && stepDef.id === "packaging" && (
+        <RackReworkPanel
+          stage={stage}
+          value={form.rack_rework || []}
+          onChange={rows => {
+            // Rework comes out of the weight available to pack, so lower the count if needed.
+            const maxCases = Math.max(0, Math.floor(((stage?.input_qty_lbs || 0) + carryoverLbs - reworkTotal(rows) - splitLbs + 0.001) / (caseWeightLbs || 1)));
+            setForm(f => ({
+              ...f,
+              rack_rework: rows,
+              ...(caseWeightLbs > 0 && (Number(f.packages_produced) || 0) > maxCases ? { packages_produced: maxCases } : {}),
+            }));
+          }}
+        />
+      )}
+
       {stepDef.fields.length > 0 && (
         <div className="space-y-4">
           {stepDef.fields.map(field => (
@@ -308,10 +328,10 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
              compatibleHotdogProducts={compatibleHotdogProducts}
              totalLbs={
                capKey === "packaging"
-                 ? Math.max(0, parseFloat((((form.output_qty_lbs || stage?.input_qty_lbs || 0) - ((Number(form.packages_produced) || 0) * (product?.case_weight_lbs || 0))).toFixed(2))))
+                 ? Math.max(0, parseFloat((((form.output_qty_lbs || stage?.input_qty_lbs || 0) - reworkLbs - ((Number(form.packages_produced) || 0) * (product?.case_weight_lbs || 0))).toFixed(2))))
                  : (form.output_qty_lbs || stage?.input_qty_lbs || 0)
              }
-             remainingCases={capKey === "packaging" ? autoCalculatedCases - (Number(form.packages_produced) || 0) : 0}
+             remainingCases={capKey === "packaging" ? (reworkLbs > 0 ? Math.floor(((stage?.input_qty_lbs || 0) - reworkLbs) / (caseWeightLbs || 1)) : autoCalculatedCases) - (Number(form.packages_produced) || 0) : 0}
              spiceShortNotes={spiceShortNotes}
              onSpiceShortNotesChange={setSpiceShortNotes}
              onChange={val => {

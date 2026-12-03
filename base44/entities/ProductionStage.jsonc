@@ -346,6 +346,33 @@
         }
       }
     },
+    "rack_rework": {
+      "type": "array",
+      "description": "Sous vide packaging: weight held back from each rack for rework. Rework is left out of the gaylords and finished goods.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "rack_number": {
+            "type": "number"
+          },
+          "lot_number": {
+            "type": "string",
+            "description": "The rack's lot number"
+          },
+          "cook_batch_number": {
+            "type": "number"
+          },
+          "rack_lbs": {
+            "type": "number",
+            "description": "Weight loaded on the rack"
+          },
+          "rework_lbs": {
+            "type": "number",
+            "description": "Weight pulled from this rack for rework"
+          }
+        }
+      }
+    },
     "notes": {
       "type": "string"
     },

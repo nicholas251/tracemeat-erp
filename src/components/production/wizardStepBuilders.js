@@ -192,8 +192,9 @@ export function buildMeasurementSteps(stage, product, capKey, casingBuckets = []
   }
 
   if (capKey === "packaging") {
-      // For sous vide flows, gaylords are already tracked at the packing stage.
-      // The packaging stage asks for case count and allows splitting remainder.
+      // Gaylord products (sous vide) are built here, after cooling: the count packed is the
+      // number of gaylords. Other products pack cases. Either way the remainder can be split.
+      const unitWord = product?.finished_product_unit === "gaylords" ? "Gaylords" : "Cases";
       const caseWeightLbs = product?.case_weight_lbs || 1;
       const totalOutputLbs = stage?.input_qty_lbs || 0;
       const maxFullCases = caseWeightLbs > 0 ? Math.floor(totalOutputLbs / caseWeightLbs) : 0;
@@ -204,7 +205,7 @@ export function buildMeasurementSteps(stage, product, capKey, casingBuckets = []
         label: "Packaging Confirmation",
         fields: [
           { key: "output_qty_lbs", label: "Total Output Weight (lbs)", type: "number", defaultValue: stage?.input_qty_lbs, disabled: true },
-          { key: "packages_produced", label: "Cases to Package (Finished Product)", type: "number", defaultValue: maxFullCases, hint: `Expected: ${maxFullCases} full cases (${remainderLbs.toFixed(2)} lbs remainder) — enter what you actually packed` },
+          { key: "packages_produced", label: `${unitWord} to Package (Finished Product)`, type: "number", defaultValue: maxFullCases, hint: `Expected: ${maxFullCases} full ${unitWord.toLowerCase()} (${remainderLbs.toFixed(2)} lbs remainder) — enter what you actually packed` },
           ...(hideLotField ? [] : [{ key: "lot_number", label: "Finished Goods Lot #", type: "text", defaultValue: stage?.input_lot_number || "" }]),
           { key: "finished_product_splits", label: "Package Remainder as Other Product (same category)", type: "finished_product_split" },
           { key: "notes", label: "Notes / Observations", type: "textarea" },

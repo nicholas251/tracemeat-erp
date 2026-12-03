@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CheckCircle2, Circle, Package, AlertCircle, AlertTriangle, Archive } from "lucide-react";
+import { CheckCircle2, Circle, Package, AlertCircle, AlertTriangle } from "lucide-react";
 import { localDateStr } from "@/lib/localDate";
 import { tagConsumedLots } from "@/lib/consumedLots";
 
@@ -23,7 +23,6 @@ function rawLotUse(row, lbs, rackNum, rackLot) {
 }
 
 const RACK_LBS = 1328;
-const GAYLORD_LBS = 1000;
 const RACKS_PER_COOK_BATCH = 3;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -68,61 +67,6 @@ function buildPlan(totalLbs) {
     };
   });
   return { racks, cookBatches, totalRacks };
-}
-
-/**
- * Given current gaylords array and a rack just completed, distribute rackLbs
- * into gaylords, splitting across boundaries as needed.
- * Returns { updatedGaylords, contributions: [{gaylord_number, qty_lbs}] }
- */
-function distributeRackToGaylords(gaylords, rackLbs, cookBatchLot, orderNumber) {
-  const today = localDateStr().replace(/-/g, "");
-  const updated = gaylords.map(g => ({ ...g, source_rack_numbers: [...(g.source_rack_numbers || [])], source_cook_batch_lots: [...(g.source_cook_batch_lots || [])] }));
-  const contributions = [];
-  let remaining = rackLbs;
-
-  while (remaining > 0.001) {
-    // Find the current open gaylord
-    let openGaylord = updated.find(g => g.status === "open");
-
-    // None open — create a new one
-    if (!openGaylord) {
-      const nextNum = updated.length + 1;
-      openGaylord = {
-        gaylord_number: nextNum,
-        lot_number: `GAY-${orderNumber}-${today}-${nextNum}`,
-        qty_lbs: 0,
-        status: "open",
-        sealed_at: null,
-        source_rack_numbers: [],
-        source_cook_batch_lots: [],
-        is_mixed_lot: false,
-      };
-      updated.push(openGaylord);
-    }
-
-    const spaceLeft = parseFloat((GAYLORD_LBS - openGaylord.qty_lbs).toFixed(2));
-    const addQty = parseFloat(Math.min(remaining, spaceLeft).toFixed(2));
-
-    openGaylord.qty_lbs = parseFloat((openGaylord.qty_lbs + addQty).toFixed(2));
-    contributions.push({ gaylord_number: openGaylord.gaylord_number, qty_lbs: addQty });
-
-    // Track cook batch lot
-    if (cookBatchLot && !openGaylord.source_cook_batch_lots.includes(cookBatchLot)) {
-      openGaylord.source_cook_batch_lots.push(cookBatchLot);
-    }
-    openGaylord.is_mixed_lot = openGaylord.source_cook_batch_lots.length > 1;
-
-    remaining = parseFloat((remaining - addQty).toFixed(2));
-
-    // Seal if full (within 0.1 lb tolerance)
-    if (openGaylord.qty_lbs >= GAYLORD_LBS - 0.1) {
-      openGaylord.status = "sealed";
-      openGaylord.sealed_at = new Date().toISOString();
-    }
-  }
-
-  return { updatedGaylords: updated, contributions };
 }
 
 // ─── Main component ───────────────────────────────────────────────────────────
@@ -235,7 +179,7 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
     }
   }, [lotsConfirmed, rawInventory.length, effectiveBuckets.length]);
 
-  // ── Plan & rack/gaylord state ──
+  // ── Plan & rack state ──
   const plan = useMemo(() => stageData ? buildPlan(stageData.input_qty_lbs || 0) : null, [stageData?.input_qty_lbs]);
 
   const completedRacks = useMemo(() => {
@@ -251,15 +195,11 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
           notes: sb.notes || "",
           short_weight_reason: sb.short_weight_reason || "",
           cook_batch_number: sb.cook_batch_number,
-          gaylord_contributions: sb.gaylord_contributions || [],
         };
       }
     }
     return map;
   }, [stageData?.sub_batches]);
-
-  // Live gaylords from DB
-  const gaylords = stageData?.gaylords || [];
 
   if (!plan || !stageData) return null;
 
@@ -287,7 +227,6 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
         status: "in_progress",
         started_at: stageData.started_at || new Date().toISOString(),
         pork_lot_number: JSON.stringify(initial),
-        gaylords: [], // initialize empty gaylords array
       });
       queryClient.invalidateQueries({ queryKey: ["rawInventory"] });
       await refetchStage();
@@ -336,30 +275,16 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
     setEditingRack(rack);
   };
 
-  // ─── Core: save rack + update gaylords + maybe create cook stage ──────────
-  const saveRackAndUpdateGaylords = async ({ rackNum, lbs, lot, rawLotsUsed, cookBatchNumber, currentActiveLots, consumed = [] }) => {
+  // ─── Core: save rack + maybe create cook stage ──────────
+  const saveRack = async ({ rackNum, lbs, lot, rawLotsUsed, cookBatchNumber, currentActiveLots, consumed = [] }) => {
     const today = localDateStr().replace(/-/g, "");
     const cookBatchLot = `SV-CB${cookBatchNumber}-${stageData.order_number}-${today}`;
 
-    // Get latest stage from DB for sub_batches + gaylords (avoid stale reads)
+    // Get latest stage from DB for sub_batches (avoid stale reads)
     const latestStage = await base44.entities.ProductionStage.filter({ id: stageData.id }).then(r => r?.[0]);
     const existingSubs = latestStage?.sub_batches || [];
-    const existingGaylords = latestStage?.gaylords || [];
 
-    // ── Distribute rack lbs into gaylords ──
-    const { updatedGaylords, contributions } = distributeRackToGaylords(
-      existingGaylords, lbs, cookBatchLot, stageData.order_number
-    );
-
-    // Add rack_number back to gaylord source arrays
-    for (const contrib of contributions) {
-      const g = updatedGaylords.find(g => g.gaylord_number === contrib.gaylord_number);
-      if (g && !g.source_rack_numbers.includes(rackNum)) {
-        g.source_rack_numbers.push(rackNum);
-      }
-    }
-
-    // ── Build new sub_batch with gaylord_contributions ──
+    // ── Build new sub_batch ──
     const newSubBatch = {
       sub_batch_id: `rack-${rackNum}`,
       rack_number: rackNum,
@@ -372,7 +297,6 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
       short_weight_reason: lbs < RACK_LBS ? editForm.short_weight_reason : null,
       cook_batch_number: cookBatchNumber,
       status: "completed",
-      gaylord_contributions: contributions,
     };
 
     const newSubs = [...existingSubs.filter(sb => sb.rack_number !== rackNum), newSubBatch];
@@ -381,10 +305,9 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
       if (sb.rack_number) newCompleted[sb.rack_number] = { completed: true, lbs: sb.qty_lbs || sb.lbs || RACK_LBS };
     }
 
-    // ── Save sub_batches + gaylords + active lots ──
+    // ── Save sub_batches + active lots ──
     await base44.entities.ProductionStage.update(stageData.id, {
       sub_batches: newSubs,
-      gaylords: updatedGaylords,
       pork_lot_number: JSON.stringify(currentActiveLots),
       // Exact raw lots this rack took (recall traceability).
       consumed_lots: [...(latestStage?.consumed_lots || []).filter(l => l.batch_number !== rackNum), ...consumed],
@@ -437,16 +360,11 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
     // ── Check if all racks done → complete packing stage ──
     const allRacksDone = plan.racks.every(r => newCompleted[r.rackNumber]?.completed);
     if (allRacksDone) {
-      // Seal any remaining open gaylord (last one may be less than 1000 lbs)
-      const finalGaylords = updatedGaylords.map(g =>
-        g.status === "open" ? { ...g, status: "sealed", sealed_at: new Date().toISOString() } : g
-      );
       await base44.entities.ProductionStage.update(stageData.id, {
         status: "completed",
         completed_at: new Date().toISOString(),
         output_qty_lbs: parseFloat(plan.racks.reduce((s, r) => s + (newCompleted[r.rackNumber]?.lbs || r.lbs), 0).toFixed(2)),
         racks_count: plan.totalRacks,
-        gaylords: finalGaylords,
       });
     }
 
@@ -517,7 +435,7 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
 
       setEditingRack(null);
 
-      const { allRacksDone } = await saveRackAndUpdateGaylords({
+      const { allRacksDone } = await saveRack({
         rackNum,
         lbs,
         lot,
@@ -603,7 +521,7 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
       setSplitLotConfirmation(null);
       setSelectedSplitLotId(null);
 
-      const { allRacksDone } = await saveRackAndUpdateGaylords({
+      const { allRacksDone } = await saveRack({
         rackNum,
         lbs,
         lot,
@@ -648,11 +566,6 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
   const handleClose = () => { setEditingRack(null); setSplitLotConfirmation(null); onClose(); };
 
   // ─── Render ───────────────────────────────────────────────────────────────
-  const openGaylord = gaylords.find(g => g.status === "open");
-  const sealedGaylords = gaylords.filter(g => g.status === "sealed");
-  const totalGaylordsCount = gaylords.length;
-  const openGaylordFillPct = openGaylord ? Math.round((openGaylord.qty_lbs / GAYLORD_LBS) * 100) : 0;
-
   return (
     <>
       <Dialog open={open} onOpenChange={handleClose}>
@@ -672,11 +585,6 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
             </div>
             <div className="ml-auto shrink-0 flex items-center gap-2">
               <Badge variant="outline" className="text-xs">{completedCount}/{plan.totalRacks} racks</Badge>
-              {totalGaylordsCount > 0 && (
-                <Badge className="bg-primary/10 text-primary border-0 text-xs">
-                  <Archive className="w-3 h-3 mr-1" />{sealedGaylords.length}/{totalGaylordsCount} gaylords sealed
-                </Badge>
-              )}
             </div>
           </div>
 
@@ -865,13 +773,6 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
                                     {rd.raw_lots.map((rl, i) => <p key={i} className="text-xs font-mono text-chart-2 truncate">{rl}</p>)}
                                   </div>
                                 )}
-                                {done && rd.gaylord_contributions?.length > 0 && (
-                                  <div className="mt-1 space-y-0.5">
-                                    {rd.gaylord_contributions.map((c, i) => (
-                                      <p key={i} className="text-xs text-muted-foreground">→ Gaylord #{c.gaylord_number}: {c.qty_lbs} lbs</p>
-                                    ))}
-                                  </div>
-                                )}
                                 {!done && !blocked && <p className="text-xs text-chart-1 font-semibold mt-0.5">Tap to complete</p>}
                                 {blocked && <p className="text-xs text-destructive font-semibold mt-0.5">Select new lot first</p>}
                               </button>
@@ -885,70 +786,6 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
               </div>
             )}
 
-            {/* Gaylord tracker */}
-            {lotsConfirmed && gaylords.length > 0 && (
-              <div className="space-y-3">
-                <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Gaylord Tracker</p>
-                {/* Active gaylord fill bar */}
-                {openGaylord && (
-                  <div className="rounded-xl border-2 border-primary/30 bg-primary/5 p-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Archive className="w-4 h-4 text-primary" />
-                        <p className="font-bold text-sm">Gaylord #{openGaylord.gaylord_number} — Filling</p>
-                        {openGaylord.is_mixed_lot && (
-                          <Badge className="bg-amber-100 text-amber-700 border-amber-200 text-xs">Mixed Lot</Badge>
-                        )}
-                      </div>
-                      <span className="text-sm font-bold text-primary">{openGaylord.qty_lbs.toFixed(1)} / {GAYLORD_LBS} lbs</span>
-                    </div>
-                    {/* Fill progress bar */}
-                    <div className="h-3 rounded-full bg-muted overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-primary transition-all duration-500"
-                        style={{ width: `${openGaylordFillPct}%` }}
-                      />
-                    </div>
-                    <div className="text-xs text-muted-foreground flex justify-between">
-                      <span>{openGaylordFillPct}% full · {(GAYLORD_LBS - openGaylord.qty_lbs).toFixed(1)} lbs remaining space</span>
-                      <span className="font-mono">Lot: {openGaylord.lot_number}</span>
-                    </div>
-                    {openGaylord.source_cook_batch_lots?.length > 0 && (
-                      <div className="text-xs">
-                        <span className="text-muted-foreground">Cook batch lots: </span>
-                        <span className="font-mono font-semibold">{openGaylord.source_cook_batch_lots.join(" + ")}</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Sealed gaylords */}
-                {sealedGaylords.length > 0 && (
-                  <div className="space-y-2">
-                    {sealedGaylords.map(g => (
-                      <div key={g.gaylord_number} className="rounded-lg border border-chart-2/30 bg-chart-2/5 px-4 py-3 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-chart-2 shrink-0" />
-                          <div>
-                            <p className="text-sm font-bold">Gaylord #{g.gaylord_number}</p>
-                            <p className="text-xs font-mono text-muted-foreground">{g.lot_number}</p>
-                          </div>
-                          {g.is_mixed_lot && (
-                            <Badge className="bg-amber-100 text-amber-700 border-amber-200 text-xs">Mixed Lot</Badge>
-                          )}
-                        </div>
-                        <div className="text-right">
-                          <p className="text-sm font-bold">{g.qty_lbs.toFixed(1)} lbs</p>
-                          {g.source_cook_batch_lots?.length > 1 && (
-                            <p className="text-xs text-muted-foreground">{g.source_cook_batch_lots.length} cook batches</p>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
           </div>
         </DialogContent>
       </Dialog>
@@ -1037,22 +874,6 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
                   </span>
                 )}
               </div>
-
-              {/* Gaylord preview — show where this rack will land */}
-              {openGaylord && (
-                <div className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs space-y-1">
-                  <p className="font-semibold text-primary">Gaylord #{openGaylord.gaylord_number} — currently {openGaylord.qty_lbs.toFixed(1)} lbs</p>
-                  {(() => {
-                    const rackLbs = parseFloat(editForm.lbs) || editingRack.lbs;
-                    const spaceLeft = GAYLORD_LBS - openGaylord.qty_lbs;
-                    if (rackLbs <= spaceLeft) {
-                      return <p className="text-muted-foreground">This rack fits entirely → Gaylord #{openGaylord.gaylord_number} will be {(openGaylord.qty_lbs + rackLbs).toFixed(1)} lbs{(openGaylord.qty_lbs + rackLbs >= GAYLORD_LBS - 0.1) ? " — will seal" : ""}</p>;
-                    } else {
-                      return <p className="text-amber-700 font-medium">Split: {spaceLeft.toFixed(1)} lbs → Gaylord #{openGaylord.gaylord_number} (seals), {(rackLbs - spaceLeft).toFixed(1)} lbs → Gaylord #{openGaylord.gaylord_number + 1} (new)</p>;
-                    }
-                  })()}
-                </div>
-              )}
 
               <div className="space-y-1.5">
                 <Label className="text-sm font-semibold">Actual Weight (lbs)</Label>
