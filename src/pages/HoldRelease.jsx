@@ -148,7 +148,7 @@ export default function HoldRelease() {
           const freshLots = await base44.entities.RawInventory.filter({ raw_material_id: batchId });
           if (freshLots[0]) {
             const updatedQty = (freshLots[0].available_qty || 0) + releaseQty;
-            await base44.entities.RawInventory.update(freshLots[0].id, { available_qty: updatedQty, status: "available" });
+            await base44.entities.RawInventory.update(freshLots[0].id, { available_qty: updatedQty, status: updatedQty < (Number(freshLots[0].quantity) || 0) ? "in_use" : "available" });
           }
         } else if (resolvedItemType === "finished_goods") {
            const freshItems = await base44.entities.InventoryItem.filter({ id: batchId });

@@ -16,7 +16,7 @@ export async function restoreOrderInventory(orderId) {
     const [lot] = await base44.entities.RawInventory.filter({ id });
     if (!lot) continue;
     const available = Math.round(((lot.available_qty || 0) + lbs) * 100) / 100;
-    await base44.entities.RawInventory.update(id, { available_qty: available, status: "available" });
+    await base44.entities.RawInventory.update(id, { available_qty: available, status: available < (Number(lot.quantity) || 0) ? "in_use" : "available" });
   }
   const mixAdd = {};
   for (const s of stages) {

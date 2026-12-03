@@ -17,9 +17,10 @@ export async function adjustForSpiceMixLotRemoval(lot, mode) {
     if (!c.raw_inventory_id || !(c.lbs > 0)) continue;
     const raw = await base44.entities.RawInventory.get(c.raw_inventory_id).catch(() => null);
     if (!raw) continue;
+    const restored = parseFloat(((raw.available_qty || 0) + c.lbs * ratio).toFixed(2));
     await base44.entities.RawInventory.update(raw.id, {
-      available_qty: parseFloat(((raw.available_qty || 0) + c.lbs * ratio).toFixed(2)),
-      status: "available",
+      available_qty: restored,
+      status: restored < (Number(raw.quantity) || 0) ? "in_use" : "available",
     });
   }
 }
