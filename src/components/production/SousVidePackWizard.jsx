@@ -22,7 +22,7 @@ function rawLotUse(row, lbs, rackNum, rackLot) {
   });
 }
 
-const RACK_LBS = 1200;
+const RACK_LBS = 1328;
 const GAYLORD_LBS = 1000;
 const RACKS_PER_COOK_BATCH = 3;
 
