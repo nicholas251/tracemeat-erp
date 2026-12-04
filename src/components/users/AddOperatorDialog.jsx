@@ -10,13 +10,13 @@ const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 export default function AddOperatorDialog({ open, onClose, managerEmail }) {
   const [name, setName] = useState("");
-  const [baseEmail, setBaseEmail] = useState(managerEmail || "");
+  const [baseEmail, setBaseEmail] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
 
   useEffect(() => {
-    if (open) { setName(""); setError(""); setDone(""); setBaseEmail(localStorage.getItem("operator_mailbox") || managerEmail || ""); }
+    if (open) { setName(""); setError(""); setDone(""); const saved = localStorage.getItem("operator_mailbox"); setBaseEmail(saved && saved !== managerEmail ? saved : ""); }
   }, [open, managerEmail]);
 
   const [local, domain] = baseEmail.split("@");
@@ -53,7 +53,7 @@ export default function AddOperatorDialog({ open, onClose, managerEmail }) {
             </div>
             <div>
               <Label>Mailbox for staff logins (receives the setup email)</Label>
-              <Input value={baseEmail} onChange={e => setBaseEmail(e.target.value)} />
+              <Input value={baseEmail} onChange={e => setBaseEmail(e.target.value)} placeholder="e.g. a shared company mailbox" />
             </div>
             {loginEmail && <p className="text-sm">Operator login: <span className="font-mono">{loginEmail}</span></p>}
             {error && <p className="text-sm text-destructive">{error}</p>}
