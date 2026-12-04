@@ -211,7 +211,7 @@ function UserManagementContent() {
        />
       )}
 
-      <AddOperatorDialog open={addingOperator} onClose={() => setAddingOperator(false)} managerEmail={me?.email} />
+      <AddOperatorDialog open={addingOperator} onClose={() => setAddingOperator(false)} />
 
       <AlertDialog open={!!deleting} onOpenChange={() => setDeleting(null)}>
         <AlertDialogContent>
