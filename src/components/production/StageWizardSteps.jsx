@@ -321,7 +321,11 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
           {stepDef.fields.map(field => (
            <FieldInput
              key={field.key}
-             field={field.disabledWhen ? { ...field, disabled: field.disabledWhen(form) } : field}
+             field={field.disabledWhen ? { ...field, disabled: field.disabledWhen(form) }
+               // Live packing math: follows the rework and count as they are entered.
+               : capKey === "packaging" && field.key === "packages_produced" && caseWeightLbs > 0
+                 ? { ...field, hint: `${effectiveInputLbs.toFixed(2)} lbs to pack${reworkLbs > 0 ? ` after ${reworkLbs.toFixed(2)} lbs rework` : ""} · ${Number(form.packages_produced) || 0} entered = ${mainCaseLbs.toFixed(2)} lbs · ${packagingRemainderLbs.toFixed(2)} lbs remainder` }
+                 : field}
              value={form[field.key]}
              casingBuckets={casingBuckets}
              cureInventory={cureInventory}
