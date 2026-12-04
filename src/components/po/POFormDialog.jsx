@@ -10,11 +10,13 @@ import { Card } from "@/components/ui/card";
 import { Plus, Trash2, Save, FileText } from "lucide-react";
 import { format } from "date-fns";
 import { jsPDF } from "jspdf";
+import LineItemBucketSelect from "@/components/po/LineItemBucketSelect";
 
 const CATEGORIES = ["beef", "pork", "poultry", "lamb", "seasoning", "casing", "packaging", "additive", "other"];
 
 export default function POFormDialog({ open, onClose, onSave, po, isSaving }) {
   const [suppliers, setSuppliers] = useState([]);
+  const [buckets, setBuckets] = useState([]);
   const [showSaveSupplier, setShowSaveSupplier] = useState(false);
   const [newSupplierName, setNewSupplierName] = useState("");
   const [showShipToForm, setShowShipToForm] = useState(false);
@@ -55,6 +57,9 @@ export default function POFormDialog({ open, onClose, onSave, po, isSaving }) {
       setError("");
       base44.entities.Supplier.list().then(data => {
         setSuppliers(data.map(s => ({ id: s.id, name: s.name, email: s.email })));
+      });
+      base44.entities.InventoryBucket.list().then(data => {
+        setBuckets(data.filter(b => b.status === "active"));
       });
       base44.entities.ShipToAddress.list().then(data => {
         setSavedAddresses(data);
@@ -148,6 +153,10 @@ export default function POFormDialog({ open, onClose, onSave, po, isSaving }) {
     }
     if (!form.ship_to_address || !form.ship_to_contact_name || !form.ship_to_contact_phone) {
       setError("Ship-to address, contact name, and contact phone are required");
+      return;
+    }
+    if ((form.line_items || []).some(item => !item.bucket_id)) {
+      setError("Choose an inventory bucket for every line item");
       return;
     }
     setError("");
@@ -526,6 +535,15 @@ export default function POFormDialog({ open, onClose, onSave, po, isSaving }) {
                       </Button>
                     </div>
                   </div>
+                  <LineItemBucketSelect
+                    buckets={buckets}
+                    category={item.category}
+                    value={item.bucket_id}
+                    onChange={b => setForm(prev => ({
+                      ...prev,
+                      line_items: prev.line_items.map((li, i) => i === idx ? { ...li, bucket_id: b.id, bucket_name: b.name } : li),
+                    }))}
+                  />
                   <div className="text-right text-xs text-muted-foreground">
                     Subtotal: ${(item.quantity_lbs * item.unit_price).toFixed(2)}
                   </div>

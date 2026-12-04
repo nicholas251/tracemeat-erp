@@ -92,7 +92,7 @@ export default function Receiving() {
 
     const item = currentPO.line_items[lineItemIndex];
     const key = `item_${lineItemIndex}`;
-    const state = receivingState[key] || {};
+    const state = { bucket_id: item.bucket_id, ...(receivingState[key] || {}) };
 
     if (!state.expiryDate) { alert("Please set expiry date"); return; }
     if (!state.bucket_id) { alert("Please assign a bucket"); return; }
@@ -289,7 +289,7 @@ export default function Receiving() {
               <div className="space-y-5">
                 {currentPO.line_items?.map((item, idx) => {
                   const key = `item_${idx}`;
-                  const state = receivingState[key] || {};
+                  const state = { bucket_id: item.bucket_id, ...(receivingState[key] || {}) };
                   const isReceived = (item.received_qty_lbs || 0) >= item.quantity_lbs;
                   const suggestedBuckets = getBucketsForCategory(item.category);
 
