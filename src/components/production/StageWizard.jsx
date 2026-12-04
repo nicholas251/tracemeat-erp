@@ -8,6 +8,7 @@ import { buildStageLot } from "@/lib/stageLot";
 import { pushPackagingToFinishedGoods } from "./packagingFgPush";
 import { fullChopBatchLbs, calcBlendBatchCount } from "@/lib/blendBatchMath";
 import { buildIngredientBatchesMultiple, buildMeasurementSteps } from "./wizardStepBuilders";
+import { caseWeightOf } from "@/lib/caseWeight";
 import { tagConsumedLots } from "@/lib/consumedLots";
 import { addCoolingBatchToPackagingJob } from "./addToPackagingJob";
 import { applyPackYield } from "@/lib/packYield";
@@ -1463,7 +1464,7 @@ export default function StageWizard({ stage, open, onClose, onCompleted, startBa
              onBack={() => setStep(s => s - 1)}
              onNext={() => setStep(s => s + 1)}
              isLast={step === totalMeasureSteps}
-             autoCalculatedCases={capKey === "packaging" ? Math.floor((stage?.input_qty_lbs || 0) / (product?.case_weight_lbs || 1)) : 0}
+             autoCalculatedCases={capKey === "packaging" ? Math.floor((stage?.input_qty_lbs || 0) / (caseWeightOf(product) || 1)) : 0}
            />
           )}
 

@@ -1,4 +1,5 @@
 import React from "react";
+import { caseWeightOf } from "@/lib/caseWeight";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CheckCircle2, ChevronLeft, Play, AlertCircle } from "lucide-react";
@@ -204,7 +205,7 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
   // ── Packaging remainder (for "Allocate to Unfinished Case") ─────────────────
   // Effective input = stage input + any carry-over pulled in. Remainder = effective
   // input minus the main-product full cases minus any split-to-other-product lbs.
-  const caseWeightLbs = product?.case_weight_lbs || 0;
+  const caseWeightLbs = caseWeightOf(product);
   // Varied-weight products: one weight entry per case packed.
   const caseCount = parseInt(form.packages_produced) || 0;
   const carryoverLbs = (form.carryover_records || []).reduce((s, r) => s + (r.lbs || 0), 0);
@@ -332,7 +333,7 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
              compatibleHotdogProducts={compatibleHotdogProducts}
              totalLbs={
                capKey === "packaging"
-                 ? Math.max(0, parseFloat((((form.output_qty_lbs || stage?.input_qty_lbs || 0) - reworkLbs - ((Number(form.packages_produced) || 0) * (product?.case_weight_lbs || 0))).toFixed(2))))
+                 ? Math.max(0, parseFloat((((form.output_qty_lbs || stage?.input_qty_lbs || 0) - reworkLbs - ((Number(form.packages_produced) || 0) * caseWeightLbs)).toFixed(2))))
                  : (form.output_qty_lbs || stage?.input_qty_lbs || 0)
              }
              remainingCases={capKey === "packaging" ? (reworkLbs > 0 ? Math.floor(((stage?.input_qty_lbs || 0) - reworkLbs) / (caseWeightLbs || 1)) : autoCalculatedCases) - (Number(form.packages_produced) || 0) : 0}

@@ -1,5 +1,6 @@
 import { fullChopBatchLbs } from "@/lib/blendBatchMath";
 import { localDateStr } from "@/lib/localDate";
+import { caseWeightOf } from "@/lib/caseWeight";
 import { FLATTEN_BATCH_LBS } from "@/lib/flattenStage";
 
 // ─── Build ingredient batches (blending) with multiple batches ────────────────
@@ -195,7 +196,7 @@ export function buildMeasurementSteps(stage, product, capKey, casingBuckets = []
       // Gaylord products (sous vide) are built here, after cooling: the count packed is the
       // number of gaylords. Other products pack cases. Either way the remainder can be split.
       const unitWord = product?.finished_product_unit === "gaylords" ? "Gaylords" : "Cases";
-      const caseWeightLbs = product?.case_weight_lbs || 1;
+      const caseWeightLbs = caseWeightOf(product) || 1;
       const totalOutputLbs = stage?.input_qty_lbs || 0;
       const maxFullCases = caseWeightLbs > 0 ? Math.floor(totalOutputLbs / caseWeightLbs) : 0;
       const remainderLbs = totalOutputLbs - (maxFullCases * caseWeightLbs);
