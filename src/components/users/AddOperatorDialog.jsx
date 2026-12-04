@@ -16,7 +16,7 @@ export default function AddOperatorDialog({ open, onClose, managerEmail }) {
   const [done, setDone] = useState("");
 
   useEffect(() => {
-    if (open) { setName(""); setError(""); setDone(""); setBaseEmail(managerEmail || ""); }
+    if (open) { setName(""); setError(""); setDone(""); setBaseEmail(localStorage.getItem("operator_mailbox") || managerEmail || ""); }
   }, [open, managerEmail]);
 
   const [local, domain] = baseEmail.split("@");
@@ -27,6 +27,7 @@ export default function AddOperatorDialog({ open, onClose, managerEmail }) {
     setError("");
     try {
       await base44.users.inviteUser(loginEmail, "user");
+      localStorage.setItem("operator_mailbox", baseEmail);
       setDone(loginEmail);
     } catch (e) {
       setError(e.message || "Could not create the login");
@@ -42,7 +43,7 @@ export default function AddOperatorDialog({ open, onClose, managerEmail }) {
         {done ? (
           <div className="space-y-2 text-sm">
             <p>Login created: <span className="font-mono font-semibold">{done}</span></p>
-            <p className="text-muted-foreground">The invite was sent to your inbox. Open it, set a password, then give the operator this login and password. Assign their work profile here once they appear in the list.</p>
+            <p className="text-muted-foreground">The invite was sent to that mailbox. Open it, set a password, then give the operator this login and password. Assign their work profile here once they appear in the list.</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -51,7 +52,7 @@ export default function AddOperatorDialog({ open, onClose, managerEmail }) {
               <Input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. John Smith" />
             </div>
             <div>
-              <Label>Manager mailbox (receives the setup email)</Label>
+              <Label>Mailbox for staff logins (receives the setup email)</Label>
               <Input value={baseEmail} onChange={e => setBaseEmail(e.target.value)} />
             </div>
             {loginEmail && <p className="text-sm">Operator login: <span className="font-mono">{loginEmail}</span></p>}
