@@ -97,7 +97,7 @@ export default function Receiving() {
     if (!state.expiryDate) { alert("Please set expiry date"); return; }
     if (!state.bucket_id) { alert("Please assign a bucket"); return; }
     if (!state.initials) { alert("Please enter receiver initials"); return; }
-    if (!state.lotNumber) { alert("Please set a lot number"); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(state.lotNumber || "")) { alert("Please set the lot number as a date (YYYY-MM-DD)"); return; }
     if (!state.receivedQty) { alert("Please enter actual received quantity"); return; }
 
     const receivedQty = parseFloat(state.receivedQty);
@@ -363,9 +363,9 @@ export default function Receiving() {
                                 <Label className="text-xs">Lot Number *</Label>
                                 <div className="flex gap-2">
                                   <Input
+                                    type="date"
                                     value={state.lotNumber || ''}
                                     onChange={e => setReceivingState(prev => ({ ...prev, [key]: { ...state, lotNumber: e.target.value } }))}
-                                    placeholder="e.g. LOT-2024-001"
                                   />
                                   <Button
                                     type="button"
