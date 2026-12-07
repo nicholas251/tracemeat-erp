@@ -109,6 +109,12 @@ export default function FinalStep({ stage, capKey, stageLabel, resolvedBatches, 
                 })}
               </div>
             )}
+            {form.remainder_is_loss && (Number(form.remainder_loss_lbs) || 0) > 0 && (
+              <div className="flex items-center justify-between bg-amber-50 border border-amber-200 rounded px-2.5 py-1.5 text-xs mt-1">
+                <span className="font-semibold text-amber-900">Not carry-over (recorded as loss)</span>
+                <span className="text-amber-700">{(Number(form.remainder_loss_lbs) || 0).toFixed(2)} lbs</span>
+              </div>
+            )}
             {form.unfinished_allocated && (Number(form.unfinished_remainder_lbs) || 0) > 0 && (
               <div className="flex items-center justify-between bg-amber-50 border border-amber-200 rounded px-2.5 py-1.5 text-xs mt-1">
                 <span className="font-semibold text-amber-900">Unfinished case (carry-over)</span>

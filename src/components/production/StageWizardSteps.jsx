@@ -221,8 +221,9 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
   // If the operator changes cases/splits/carry-over after parking a remainder, the stored
   // amount goes stale — clear the allocation so they re-confirm against the new remainder.
   React.useEffect(() => {
-    if (form.unfinished_allocated && Math.abs((form.unfinished_remainder_lbs || 0) - packagingRemainderLbs) > 0.001) {
-      setForm(f => ({ ...f, unfinished_allocated: false, unfinished_remainder_lbs: 0, unfinished_remainder_lots: [] }));
+    if ((form.unfinished_allocated && Math.abs((form.unfinished_remainder_lbs || 0) - packagingRemainderLbs) > 0.001)
+      || (form.remainder_is_loss && Math.abs((form.remainder_loss_lbs || 0) - packagingRemainderLbs) > 0.001)) {
+      setForm(f => ({ ...f, unfinished_allocated: false, unfinished_remainder_lbs: 0, unfinished_remainder_lots: [], remainder_is_loss: false, remainder_loss_lbs: 0 }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [packagingRemainderLbs]);
@@ -265,7 +266,7 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
 
   const canProceed = !packOver && (isLinking ? (!!cookBatch && casingOk)
      : isRacking ? ((cookPlan?.racks?.some(r => r.released) || !!cookPlan?.carriedPartial) && (!isRawRacking || !!form.protein_bucket_id))
-     : isPackaging ? (caseCount > 0 || form.unfinished_allocated) && caseWeights.slice(0, caseCount).filter(c => c?.weight_lbs > 0).length === caseCount
+     : isPackaging ? (caseCount > 0 || form.unfinished_allocated) && (packagingRemainderLbs <= 0.001 || !!form.unfinished_allocated || !!form.remainder_is_loss) && caseWeights.slice(0, caseCount).filter(c => c?.weight_lbs > 0).length === caseCount
      : isMixerInputs ? (!!form.pork_lot_confirmed && (stage?.binder_lot_number ? !!form.binder_lot_confirmed : false))
      : isCookStage ? (cookTempEntered && (!cookTempTooLow || tempInitials) && !cookNeedsBatch)
      : isChillStage ? (chillTempEntered && (!chillTempTooHigh || tempInitials))
@@ -374,8 +375,13 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
             caseWeightLbs={caseWeightLbs}
             lotContributions={packagingRemainderLots}
             allocated={!!form.unfinished_allocated}
+            isLoss={!!form.remainder_is_loss}
+            onLoss={() => setForm(f => ({ ...f, remainder_is_loss: true, remainder_loss_lbs: packagingRemainderLbs, unfinished_allocated: false, unfinished_remainder_lbs: 0, unfinished_remainder_lots: [] }))}
+            onReset={() => setForm(f => ({ ...f, remainder_is_loss: false, remainder_loss_lbs: 0, unfinished_allocated: false, unfinished_remainder_lbs: 0, unfinished_remainder_lots: [] }))}
             onAllocate={() => setForm(f => ({
               ...f,
+              remainder_is_loss: false,
+              remainder_loss_lbs: 0,
               unfinished_allocated: true,
               unfinished_remainder_lbs: packagingRemainderLbs,
               unfinished_remainder_lots: packagingRemainderLots,
