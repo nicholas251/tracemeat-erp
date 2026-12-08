@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Factory, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
+import { caseWeightOf } from "@/lib/caseWeight";
 
 const STATUS_STYLES = {
   pending:     "bg-muted text-muted-foreground",
@@ -14,7 +15,12 @@ const STATUS_STYLES = {
   cancelled:   "bg-destructive/15 text-destructive",
 };
 
-export default function ActiveOrdersList({ orders }) {
+export default function ActiveOrdersList({ orders, products = [] }) {
+  // Estimated cases = finished lbs ordered ÷ the product's case weight.
+  const estCases = (order) => {
+    const caseLbs = caseWeightOf(products.find(p => p.id === order.product_id));
+    return caseLbs > 0 ? Math.floor((Number(order.quantity_to_produce) || 0) / caseLbs) : null;
+  };
   const active = orders
     .filter(o => o.status === "pending" || o.status === "in_progress")
     .slice(0, 8);
@@ -65,7 +71,7 @@ export default function ActiveOrdersList({ orders }) {
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
                       <p className="font-semibold text-sm text-slate-900">{order.product_name}</p>
-                      <p className="text-xs text-slate-600">#{order.order_number} · {order.quantity_to_produce} lbs</p>
+                      <p className="text-xs text-slate-600">#{order.order_number} · {order.quantity_to_produce} lbs{estCases(order) !== null && ` · est. ${estCases(order).toLocaleString()} cases`}</p>
                     </div>
                     <Badge variant="outline" className={`capitalize text-xs ${STATUS_STYLES[order.status]}`}>
                       {order.status?.replace("_", " ")}
