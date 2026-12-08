@@ -11,6 +11,7 @@ import { base44 } from "@/api/base44Client";
 import InventoryShortageCheck from "./InventoryShortageCheck";
 import ProductSearchSelect from "./ProductSearchSelect";
 import CarryOverDecision from "./CarryOverDecision";
+import { carryOverProductIds } from "@/lib/carryOverMatch";
 import { calcBlendBatchCount } from "@/lib/blendBatchMath";
 import { localDateStr } from "@/lib/localDate";
 
@@ -66,9 +67,10 @@ export default function ProductionOrderFormDialog({ open, onClose, onSave, order
   const [carryDecisions, setCarryDecisions] = useState({});
   useEffect(() => { setCarryDecisions({}); }, [form.product_id, open]);
   const { data: openCarryOvers = [] } = useQuery({
-    queryKey: ["orderFormCarryOvers", form.product_id],
+    queryKey: ["orderFormCarryOvers", form.product_id, products.length],
     queryFn: async () => {
-      const rows = await base44.entities.UnfinishedCase.filter({ status: "open", product_id: form.product_id });
+      const allowedIds = await carryOverProductIds(products.find(p => p.id === form.product_id));
+      const rows = await base44.entities.UnfinishedCase.filter({ status: "open", product_id: { $in: allowedIds } });
       return rows.filter(c => !c.planned_order_id);
     },
     enabled: open && !order && !!form.product_id,

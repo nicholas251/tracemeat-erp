@@ -21,7 +21,7 @@ export default function CarryOverDecision({ carryOvers, decisions, onChange }) {
           <div className="flex justify-between text-sm">
             <span className="font-semibold">{(c.lbs || 0).toFixed(2)} lbs</span>
             <span className="text-xs text-muted-foreground">
-              #{c.source_order_number || "—"}{c.production_date ? ` · ${c.production_date}` : ""}
+              {c.product_name ? `${c.product_name} · ` : ""}#{c.source_order_number || "—"}{c.production_date ? ` · ${c.production_date}` : ""}
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2">

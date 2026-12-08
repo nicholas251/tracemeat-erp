@@ -285,8 +285,7 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
 
       {capKey === "packaging" && stepDef.id === "packaging" && (
         <CarryOverPicker
-          productId={product?.id}
-          category={product?.category}
+          product={product}
           orderId={stage?.order_id}
           selectedIds={form.carryover_ids || []}
           onChange={(ids, records) => {

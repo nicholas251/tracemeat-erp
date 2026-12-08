@@ -5,19 +5,21 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent } from "@/components/ui/card";
 import { Layers } from "lucide-react";
+import { carryOverProductIds } from "@/lib/carryOverMatch";
 
 // At packing, lets the operator pull in OPEN unfinished-case carry-overs for THIS product
 // (multi-select). Selected carry-overs add their lbs + lot contributions into the run's
 // packable weight. Original expiry is preserved on the carry-over record.
-// Carry-overs from OTHER products in the same category are also offered, so leftover
-// cases can be packed as something else.
-export default function CarryOverPicker({ productId, category, orderId, selectedIds = [], onChange }) {
+// Only the same product is offered. Hot dogs also accept carry-over from other hot dogs
+// of the same family and the same link size.
+export default function CarryOverPicker({ product, orderId, selectedIds = [], onChange }) {
+  const productId = product?.id;
   const { data: carryOvers = [] } = useQuery({
-    queryKey: ["openCarryOvers", productId, category, orderId],
+    queryKey: ["openCarryOvers", productId, orderId],
     queryFn: async () => {
-      const open = await base44.entities.UnfinishedCase.filter({ status: "open" }, "-created_date", 200);
+      const allowedIds = await carryOverProductIds(product);
+      const open = await base44.entities.UnfinishedCase.filter({ status: "open", product_id: { $in: allowedIds } }, "-created_date", 200);
       return open
-        .filter(c => c.product_id === productId || (category && c.category === category))
         // Claimed for another order, or pushed off by this order's creator → not offered here.
         .filter(c => !c.planned_order_id || c.planned_order_id === orderId)
         .filter(c => !(c.deferred_order_ids || []).includes(orderId));
