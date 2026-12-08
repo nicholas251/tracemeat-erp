@@ -26,8 +26,9 @@ export async function addCoolingBatchToPackagingJob({ stage, packFlowStep, coole
     status: "active",
   };
 
-  // Open job = not yet started, holding real product (skips the empty placeholder stub).
-  const job = packStages.find(s => s.status === "available" && (s.input_qty_lbs || 0) > 0);
+  // Open job = not finished (started or not), holding real product (skips the empty
+  // placeholder stub). Later cooling batches join it so an order packs on one card.
+  const job = packStages.find(s => ["available", "in_progress"].includes(s.status) && (s.input_qty_lbs || 0) > 0);
 
   if (job) {
     const existing = (job.sub_batches || []).length
