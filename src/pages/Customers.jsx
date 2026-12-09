@@ -1,8 +1,9 @@
-import React, { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import React, { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { Plus, Upload } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Plus, Upload, Search } from "lucide-react";
 import CustomerFormDialog from "@/components/customers/CustomerFormDialog";
 import CustomerPricingDialog from "@/components/customers/CustomerPricingDialog";
 import CustomersTable from "@/components/customers/CustomersTable";
@@ -15,9 +16,24 @@ export default function Customers() {
   const [importOpen, setImportOpen] = useState(false);
   const [selected, setSelected] = useState(null);
 
+  const [search, setSearch] = useState("");
+  const [term, setTerm] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setTerm(search.trim()), 250);
+    return () => clearTimeout(t);
+  }, [search]);
+
   const { data: customers = [], isLoading } = useQuery({
-    queryKey: ["customers"],
-    queryFn: () => base44.entities.Customer.list("-created_date"),
+    queryKey: ["customers", term],
+    queryFn: () => {
+      if (!term) return base44.entities.Customer.list("-created_date");
+      const rx = { $regex: term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
+      return base44.entities.Customer.filter(
+        { $or: ["name", "contact_name", "email", "phone", "address", "city", "state"].map(f => ({ [f]: rx })) },
+        "name"
+      );
+    },
+    placeholderData: keepPreviousData,
   });
 
   const deleteMutation = useMutation({
@@ -48,7 +64,18 @@ export default function Customers() {
         </div>
       </div>
 
+      <div className="relative mb-4 max-w-sm">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search customers..."
+          className="pl-9"
+        />
+      </div>
+
       <CustomersTable
+        searching={!!term}
         customers={customers}
         isLoading={isLoading}
         onEdit={handleEdit}

@@ -3,11 +3,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Pencil, Trash2, DollarSign } from "lucide-react";
 
-export default function CustomersTable({ customers, isLoading, onEdit, onPricing, onDelete }) {
+export default function CustomersTable({ customers, isLoading, searching, onEdit, onPricing, onDelete }) {
   if (isLoading) return <div className="text-center py-12 text-muted-foreground">Loading...</div>;
   if (!customers.length) return (
     <div className="text-center py-12 text-muted-foreground border-2 border-dashed rounded-lg">
-      No customers yet. Add your first customer to get started.
+      {searching ? "No customers match your search." : "No customers yet. Add your first customer to get started."}
     </div>
   );
 
