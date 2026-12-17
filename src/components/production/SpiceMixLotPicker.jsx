@@ -232,7 +232,7 @@ export default function SpiceMixLotPicker({ label, requiredLbs, value = {}, onCh
                         <div className="flex items-center justify-between gap-4 w-full">
                           <span>{mix.name}</span>
                           <span className={`text-xs ${avail < remainingBeforeThis ? "text-amber-600" : "text-muted-foreground"}`}>
-                            {avail} lbs avail.
+                            {avail} lbs avail.{mix.held_note ? ` (${mix.held_note})` : ""}
                           </span>
                         </div>
                       </SelectItem>
@@ -244,6 +244,10 @@ export default function SpiceMixLotPicker({ label, requiredLbs, value = {}, onCh
                 </SelectContent>
               </Select>
             </div>
+
+            {selectedMix?.held_note && (
+              <p className="text-xs text-amber-700">{selectedMix.held_note}</p>
+            )}
 
             {selectedMix && (
               <>

@@ -37,12 +37,21 @@ export async function freeLotsForOrder(orderId, query) {
 
 // Spice mixes with available_qty_lbs cut down to what this order may use.
 export async function freeMixesForOrder(orderId, query) {
-  const [mixes, held] = await Promise.all([
+  const [mixes, holds] = await Promise.all([
     base44.entities.SpiceMix.filter(query),
-    fetchOtherHolds(orderId, { material_type: "spice" }),
+    base44.entities.StockHold.filter({ material_type: "spice" }, "created_date", 2000),
   ]);
-  return mixes.map((m) => ({
-    ...m,
-    available_qty_lbs: round(Math.max(0, (Number(m.available_qty_lbs ?? m.quantity_lbs) || 0) - (held[`mix:${m.id}`] || 0))),
-  }));
+  return mixes.map((m) => {
+    const others = holds.filter((h) => h.spice_mix_id === m.id && h.order_id !== orderId);
+    const held = others.reduce((s, h) => s + (Number(h.lbs) || 0), 0);
+    const onHand = round(Number(m.available_qty_lbs ?? m.quantity_lbs) || 0);
+    const free = round(Math.max(0, onHand - held));
+    const orders = [...new Set(others.map((h) => h.order_number).filter(Boolean))].join(", ");
+    return {
+      ...m,
+      available_qty_lbs: free,
+      // Explains a low number: the stock is there, but set aside for other orders.
+      held_note: held > 0.01 ? `${onHand} lbs on hand, ${free <= 0 ? "all" : `${round(held)} lbs`} held for ${orders || "other orders"}` : "",
+    };
+  });
 }
