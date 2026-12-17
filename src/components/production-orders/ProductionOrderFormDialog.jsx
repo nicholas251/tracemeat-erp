@@ -14,6 +14,7 @@ import CarryOverDecision from "./CarryOverDecision";
 import { carryOverProductIds } from "@/lib/carryOverMatch";
 import { calcBlendBatchCount } from "@/lib/blendBatchMath";
 import { localDateStr } from "@/lib/localDate";
+import { useSpiceMixCheck } from "@/hooks/useSpiceMixCheck";
 
 export default function ProductionOrderFormDialog({ open, onClose, onSave, order, products, flows, suppliers, saving }) {
   // Locks instantly on first click so rapid double-clicks can't create duplicate orders.
@@ -125,6 +126,9 @@ export default function ProductionOrderFormDialog({ open, onClose, onSave, order
   const totalChopWeight = (blendBatchLbs + waterPerBatch + spicePerBatch + curePerBatch) * (numBlendBatches || 0);
   const expectedFinished = finishedLbs;
 
+  // A new order can only be created when all of its spice mix is made and free.
+  const spiceCheck = useSpiceMixCheck(selectedProduct, firstStepKey, isTumbleFlow ? tumbleRawInputLbs : rawInputLbs, open && !order);
+
   const handleProductSelect = (pid) => {
     const p = products.find(prod => prod.id === pid);
     const matchedFlow = flows.find(f => f.id === p?.flow_id);
@@ -163,7 +167,7 @@ export default function ProductionOrderFormDialog({ open, onClose, onSave, order
     if (!form.order_number || !form.product_id || !form.quantity_to_produce) return;
     // An order with no flow gets no step cards and can never be run.
     if (!order && !form.flow_id) return;
-    if (carryPending) return;
+    if (carryPending || spiceCheck.blocked) return;
     if (submitLock.current || saving) return;
     submitLock.current = true;
     onSave({
@@ -380,6 +384,21 @@ export default function ProductionOrderFormDialog({ open, onClose, onSave, order
            />
           )}
 
+          {spiceCheck.active && !spiceCheck.short && !spiceCheck.blocked && (
+            <p className="text-xs text-chart-2">
+              {spiceCheck.need} lbs of {spiceCheck.name} will be set aside for this order.
+            </p>
+          )}
+          {spiceCheck.short && (
+            <div className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+              <p className="font-semibold">Not enough {spiceCheck.name} made</p>
+              <p>
+                This order needs {spiceCheck.need} lbs and only {spiceCheck.free} lbs is available
+                {spiceCheck.heldNote ? ` (${spiceCheck.heldNote})` : ""}. Make more of this mix before creating the order.
+              </p>
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label>Order Date</Label>
@@ -399,7 +418,7 @@ export default function ProductionOrderFormDialog({ open, onClose, onSave, order
 
         <DialogFooter className="gap-2 mt-4">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={handleSave} disabled={saving || carryPending || !form.order_number || !form.product_id || !form.quantity_to_produce || (!order && !form.flow_id)}>
+          <Button onClick={handleSave} disabled={saving || carryPending || spiceCheck.blocked || !form.order_number || !form.product_id || !form.quantity_to_produce || (!order && !form.flow_id)}>
             {saving ? "Saving..." : `${order ? "Update" : "Create"} Order`}
           </Button>
         </DialogFooter>
