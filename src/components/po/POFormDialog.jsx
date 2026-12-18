@@ -11,6 +11,7 @@ import { Plus, Trash2, Save, FileText } from "lucide-react";
 import { format } from "date-fns";
 import { jsPDF } from "jspdf";
 import LineItemBucketSelect from "@/components/po/LineItemBucketSelect";
+import SupplierWizard from "@/components/suppliers/SupplierWizard";
 
 const CATEGORIES = ["beef", "pork", "poultry", "lamb", "seasoning", "casing", "packaging", "additive", "other"];
 
@@ -18,7 +19,6 @@ export default function POFormDialog({ open, onClose, onSave, po, isSaving }) {
   const [suppliers, setSuppliers] = useState([]);
   const [buckets, setBuckets] = useState([]);
   const [showSaveSupplier, setShowSaveSupplier] = useState(false);
-  const [newSupplierName, setNewSupplierName] = useState("");
   const [showShipToForm, setShowShipToForm] = useState(false);
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [showSaveAddressForm, setShowSaveAddressForm] = useState(false);
@@ -421,45 +421,16 @@ export default function POFormDialog({ open, onClose, onSave, po, isSaving }) {
                   placeholder="supplier@company.com"
                 />
               </div>
-              {showSaveSupplier && (
-                <div className="mt-2 p-2 bg-blue-50 rounded border border-blue-200">
-                  <Input
-                    placeholder="Supplier name"
-                    value={newSupplierName}
-                    onChange={e => setNewSupplierName(e.target.value)}
-                    className="mb-2"
-                    autoFocus
-                  />
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      onClick={async () => {
-                        if (newSupplierName.trim()) {
-                          await base44.entities.Supplier.create({ name: newSupplierName });
-                          setForm(prev => ({ ...prev, supplier: newSupplierName }));
-                          setNewSupplierName("");
-                          setShowSaveSupplier(false);
-                          const updated = await base44.entities.Supplier.list();
-                          setSuppliers(updated.map(s => ({ id: s.id, name: s.name })));
-                        }
-                      }}
-                      className="flex-1"
-                    >
-                      Create
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setShowSaveSupplier(false);
-                        setNewSupplierName("");
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                </div>
-              )}
+              <SupplierWizard
+                open={showSaveSupplier}
+                onClose={() => setShowSaveSupplier(false)}
+                existingNames={suppliers.map(s => s.name)}
+                onCreated={(s) => {
+                  setSuppliers(prev => [...prev, { id: s.id, name: s.name, email: s.email }]);
+                  setForm(prev => ({ ...prev, supplier: s.name, supplier_email: s.email || "" }));
+                  setShowSaveSupplier(false);
+                }}
+              />
             </div>
             <div>
               <Label>Order Date</Label>
