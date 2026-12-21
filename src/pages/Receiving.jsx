@@ -326,7 +326,7 @@ export default function Receiving() {
 
                       {expandedItems[key] && (
                         <div className="border rounded-lg p-3 sm:p-4 bg-card space-y-4">
-                          <ReceivedLotsView po={currentPO} item={item} />
+                          <ReceivedLotsView po={currentPO} item={item} lineIndex={idx} />
                           {!isReceived && <>
                           <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
                             <Label className="text-sm font-semibold mb-2 block">Assign to Inventory Bucket *</Label>

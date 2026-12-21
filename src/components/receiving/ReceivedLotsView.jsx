@@ -1,13 +1,18 @@
-import React from "react";
+import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
+import { Pencil } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import EditReceiptDialog from "@/components/receiving/EditReceiptDialog";
 
 // "Receiver: JMD | Pallets: 2 | ..." -> { Receiver: "JMD", Pallets: "2", ... }
 const parseNotes = (notes = "") =>
   Object.fromEntries(notes.split(" | ").map((part) => part.split(": ")).filter((p) => p.length === 2));
 
 // Shows what was recorded each time this purchase order line was received.
-export default function ReceivedLotsView({ po, item }) {
+export default function ReceivedLotsView({ po, item, lineIndex }) {
+  const [editing, setEditing] = useState(null);
+  const { data: me } = useQuery({ queryKey: ["currentUser"], queryFn: () => base44.auth.me() });
   const { data: lots = [], isLoading } = useQuery({
     queryKey: ["raw_inventory", "po", po.po_number],
     queryFn: () => base44.entities.RawInventory.filter({ po_number: po.po_number }),
@@ -52,9 +57,17 @@ export default function ReceivedLotsView({ po, item }) {
             {material?.inspection_notes && (
               <p className="text-xs mt-2"><span className="text-muted-foreground">Inspection notes: </span>{material.inspection_notes}</p>
             )}
+            {me?.role === "admin" && (
+              <Button variant="outline" size="sm" className="mt-3" onClick={() => setEditing({ lot, material, info })}>
+                <Pencil className="w-3.5 h-3.5" /> Edit
+              </Button>
+            )}
           </div>
         );
       })}
+      {editing && (
+        <EditReceiptDialog open onClose={() => setEditing(null)} po={po} lineIndex={lineIndex} {...editing} />
+      )}
     </div>
   );
 }
