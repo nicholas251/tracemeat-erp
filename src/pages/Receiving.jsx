@@ -15,6 +15,7 @@ import { CheckCircle2, ArrowRight, Package, ChevronRight } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ReceivingArchive from "@/components/receiving/ReceivingArchive";
 import DeleteReceivingCardButton from "@/components/receiving/DeleteReceivingCardButton";
+import ReceivedLotsView from "@/components/receiving/ReceivedLotsView";
 
 export default function Receiving() {
   const urlParams = new URLSearchParams(window.location.search);
@@ -325,6 +326,8 @@ export default function Receiving() {
 
                       {expandedItems[key] && (
                         <div className="border rounded-lg p-3 sm:p-4 bg-card space-y-4">
+                          <ReceivedLotsView po={currentPO} item={item} />
+                          {!isReceived && <>
                           <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
                             <Label className="text-sm font-semibold mb-2 block">Assign to Inventory Bucket *</Label>
                             <Select
@@ -460,6 +463,7 @@ export default function Receiving() {
                           <Button onClick={() => handleReceiveItem(idx)} className="w-full" size="lg" disabled={isReceived || createRawInventoryMutation.isPending || createMaterialMutation.isPending || !state.lotNumber || !state.initials || !state.expiryDate || !state.bucket_id || !state.receivedQty}>
                              Confirm Receipt <ArrowRight className="w-4 h-4 ml-2" />
                            </Button>
+                          </>}
                         </div>
                       )}
                     </div>
