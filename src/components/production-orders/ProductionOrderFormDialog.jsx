@@ -15,6 +15,7 @@ import { carryOverProductIds } from "@/lib/carryOverMatch";
 import { calcBlendBatchCount } from "@/lib/blendBatchMath";
 import { localDateStr } from "@/lib/localDate";
 import { useSpiceMixCheck } from "@/hooks/useSpiceMixCheck";
+import { caseWeightOf } from "@/lib/caseWeight";
 
 export default function ProductionOrderFormDialog({ open, onClose, onSave, order, products, flows, suppliers, saving }) {
   // Locks instantly on first click so rapid double-clicks can't create duplicate orders.
@@ -80,10 +81,11 @@ export default function ProductionOrderFormDialog({ open, onClose, onSave, order
   const carryPending = !order && openCarryOvers.some(c => !carryDecisions[c.id]);
 
   const selectedProduct = freshProductData || products.find(p => p.id === form.product_id);
-  const unitLabel = selectedProduct?.finished_product_unit || "cases";
-  // Only show case-based conversion if the product's unit is cases/packs/gaylords (not lbs)
-  const isCaseUnit = unitLabel !== "lbs";
-  const caseWeightLbs = isCaseUnit ? selectedProduct?.case_weight_lbs : null;
+  // Products tracked in lbs are still packed in cases, so the order can be entered in cases
+  // whenever the product has a case weight.
+  const productUnit = selectedProduct?.finished_product_unit;
+  const unitLabel = !productUnit || productUnit === "lbs" ? "cases" : productUnit;
+  const caseWeightLbs = caseWeightOf(selectedProduct) || null;
   const yieldPct = selectedProduct?.yield_percent;
 
   // Detect flow type
@@ -252,7 +254,7 @@ export default function ProductionOrderFormDialog({ open, onClose, onSave, order
               <div className="space-y-1">
                 <p className="text-xs text-muted-foreground">
                   {unitLabel.charAt(0).toUpperCase() + unitLabel.slice(1)}
-                  {caseWeightLbs ? ` (${caseWeightLbs} lbs each)` : " — select product first"}
+                  {caseWeightLbs ? ` (${caseWeightLbs} lbs each)` : selectedProduct ? " — no case weight set on this product" : " — select product first"}
                 </p>
                 <Input
                   type="number"
