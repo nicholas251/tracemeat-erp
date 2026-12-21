@@ -59,7 +59,7 @@ export default function WeeklyReconciliation({ products, fgBuckets, onReconcileW
         <h3 className="text-lg font-semibold">
           Week of {format(weekStart, "MMM d, yyyy")}
         </h3>
-        <p className="text-sm text-muted-foreground">Enter a day's sales below, then finalize that day to record them</p>
+        <p className="text-sm text-muted-foreground">Enter a day's sales in cases below, then finalize that day to record them</p>
       </div>
 
       {/* Days Grid */}
@@ -98,7 +98,11 @@ export default function WeeklyReconciliation({ products, fgBuckets, onReconcileW
         }).map(product => {
           const bucket = fgBuckets.find(b => b.product_id === product.id);
           const inventory = bucket?.quantity_lbs || 0;
-          
+          // Shown in cases whenever the product has a case weight; lbs only as a fallback.
+          const caseWeight = Number(product.case_weight_lbs) || 0;
+          const shown = (lbs) => (caseWeight ? Math.round((lbs / caseWeight) * 100) / 100 : lbs);
+          const unit = caseWeight ? "cases" : "lbs";
+
           return (
             <Card key={product.id} className="overflow-hidden">
               <CardHeader className="pb-3">
@@ -107,7 +111,7 @@ export default function WeeklyReconciliation({ products, fgBuckets, onReconcileW
                     <CardTitle className="text-sm">{product.name}</CardTitle>
                     <p className="text-xs text-muted-foreground mt-1">{product.sku}</p>
                   </div>
-                  <Badge variant="outline">{inventory.toLocaleString()} lbs</Badge>
+                  <Badge variant="outline">{(caseWeight ? Math.floor(inventory / caseWeight) : inventory).toLocaleString()} {unit}</Badge>
                 </div>
               </CardHeader>
               <CardContent>
@@ -122,7 +126,9 @@ export default function WeeklyReconciliation({ products, fgBuckets, onReconcileW
                         onClick={() => setEditing({ product, dayIdx })}
                         className="h-8 w-full rounded-md border border-input bg-background text-center text-sm hover:border-primary"
                       >
-                        {reconciliation[`${product.id}-day${dayIdx}`] ?? <span className="text-muted-foreground">0</span>}
+                        {reconciliation[`${product.id}-day${dayIdx}`] != null
+                          ? <>{shown(reconciliation[`${product.id}-day${dayIdx}`])}{!caseWeight && <span className="ml-0.5 text-[10px] text-muted-foreground">lbs</span>}</>
+                          : <span className="text-muted-foreground">0</span>}
                         {allocations[`${product.id}-day${dayIdx}`]?.length > 0 && (
                           <span className="ml-1 text-[10px] text-muted-foreground">({allocations[`${product.id}-day${dayIdx}`].length})</span>
                         )}
