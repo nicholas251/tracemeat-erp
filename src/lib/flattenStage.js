@@ -29,7 +29,10 @@ export async function deductFlattenProtein({ stage, liveStage, form, updates }) 
 
   const res = await base44.functions.invoke("deductRawInventoryOnBatchComplete", {
     stage_id: stage.id,
-    ingredients: [{ bucket_id: form.protein_bucket_id, bucket_name: form.protein_bucket_name || "Protein", actual_lbs: lbs }],
+    ingredients: [{
+      bucket_id: form.protein_bucket_id, bucket_name: form.protein_bucket_name || "Protein", actual_lbs: lbs,
+      lot_allocations: form.protein_lot_id ? [{ raw_inventory_id: form.protein_lot_id, actual_lbs: lbs }] : undefined,
+    }],
   });
   const short = Number(res?.data?.total_shortfall) || 0;
   if (short > 0.01) {

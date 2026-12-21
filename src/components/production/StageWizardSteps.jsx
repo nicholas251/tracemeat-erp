@@ -449,7 +449,9 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
           product={product}
           {...(isFlatten ? { label: "Protein bucket being flattened", verb: "flattened" } : {})}
           value={form.protein_bucket_id}
-          onChange={(id, name) => setForm(f => ({ ...f, protein_bucket_id: id, protein_bucket_name: name }))}
+          onChange={(id, name) => setForm(f => ({ ...f, protein_bucket_id: id, protein_bucket_name: name, protein_lot_id: "" }))}
+          lotId={form.protein_lot_id}
+          onLotChange={(id) => setForm(f => ({ ...f, protein_lot_id: id }))}
         />
       )}
 

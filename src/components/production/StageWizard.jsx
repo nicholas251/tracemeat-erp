@@ -803,6 +803,8 @@ export default function StageWizard({ stage, open, onClose, onCompleted, startBa
                 bucket_id: form.protein_bucket_id,
                 bucket_name: form.protein_bucket_name || "Protein",
                 actual_lbs: releasedLbs,
+                // Supervisor's chosen lot, if any; otherwise oldest lot first.
+                lot_allocations: form.protein_lot_id ? [{ raw_inventory_id: form.protein_lot_id, actual_lbs: releasedLbs }] : undefined,
               }],
             });
             const proteinShort = Number(proteinRes?.data?.total_shortfall) || 0;

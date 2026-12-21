@@ -5,10 +5,12 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { filterBucketsBySpecies } from "@/lib/proteinSpecies";
 import { freeLotsForOrder, useStageOrderId } from "@/lib/stockHolds";
+import { useSupervisorAccess } from "@/hooks/useSupervisorAccess";
+import RackingLotSelect from "@/components/production/wizard/RackingLotSelect";
 
 // Shown on racking cards that are the FIRST step of a flow (no tumbling before them):
 // the operator picks the raw protein bucket that is deducted when the card completes.
-export default function RackingProteinPicker({ product, value, onChange, label = "Raw protein being racked", verb = "racked" }) {
+export default function RackingProteinPicker({ product, value, onChange, lotId, onLotChange, label = "Raw protein being racked", verb = "racked" }) {
   const { data: allBuckets = [] } = useQuery({
     queryKey: ["proteinBuckets"],
     queryFn: () => base44.entities.InventoryBucket.filter({ category: "protein", status: "active" }),
@@ -29,6 +31,9 @@ export default function RackingProteinPicker({ product, value, onChange, label =
   const onHand = lots
     .filter((l) => l.status !== "depleted")
     .reduce((s, l) => s + (Number(l.available_qty) || 0), 0);
+  const canPickLot = useSupervisorAccess();
+  const openLots = lots.filter((l) => l.status !== "depleted" && (Number(l.available_qty) || 0) > 0);
+  const chosenLot = openLots.find((l) => l.id === lotId);
 
   // Pre-select the product's own protein bucket, or the only matching one.
   useEffect(() => {
@@ -53,9 +58,12 @@ export default function RackingProteinPicker({ product, value, onChange, label =
           ))}
         </SelectContent>
       </Select>
+      {canPickLot && value && <RackingLotSelect lots={openLots} value={lotId} onChange={onLotChange} />}
       <p className="text-xs text-slate-700">
         {value ? `${onHand.toFixed(1)} lbs available to this order. ` : ""}
-        The {verb} weight is taken from this bucket, oldest lot first, when the card is completed.
+        {chosenLot
+          ? `The ${verb} weight is taken from lot ${chosenLot.lot_number} when the card is completed. If that lot runs short, the rest comes from the oldest lot.`
+          : `The ${verb} weight is taken from this bucket, oldest lot first, when the card is completed.`}
       </p>
     </div>
   );
