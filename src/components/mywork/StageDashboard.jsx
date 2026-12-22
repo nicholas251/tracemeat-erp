@@ -23,8 +23,9 @@ export default function StageDashboard({ user, profile, onBack, singleProfile = 
   useEntitySync(["ProductionStage", "RackUnit"]);
 
   const { data: allStages = [] } = useQuery({
-    queryKey: ["allStages"],
-    queryFn: () => base44.entities.ProductionStage.list("created_date", 500),
+    // Only open cards are loaded, so the job list never falls behind as old stages pile up.
+    queryKey: ["allStages", "open"],
+    queryFn: () => base44.entities.ProductionStage.filter({ status: { $in: ["available", "in_progress"] } }, "created_date", 500),
   });
 
   // Count of released racks per product so smokehouse cards show how many are waiting.
