@@ -30,7 +30,7 @@ export default function Warehouse() {
 
   const spots = freeSpots(buildSpots(locations), pallets);
   const refresh = () => {
-    ["pallets", "warehouseItems", "inventory", "whBuildings", "whLocations"].forEach(k => queryClient.invalidateQueries({ queryKey: [k] }));
+    ["pallets", "warehouseItems", "inventory", "fg_buckets", "whBuildings", "whLocations"].forEach(k => queryClient.invalidateQueries({ queryKey: [k] }));
   };
 
   return (

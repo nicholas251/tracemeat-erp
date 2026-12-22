@@ -5,11 +5,18 @@ import { Button } from "@/components/ui/button";
 import { syncItemLocations } from "@/lib/palletSync";
 import SpotSelect from "./SpotSelect";
 import { mergeLots } from "@/lib/palletLabel";
+import { useQuery } from "@tanstack/react-query";
+import { Trash2 } from "lucide-react";
+import DeleteCasesDialog from "./DeleteCasesDialog";
+import { deletePalletCases } from "@/lib/warehouseDelete";
 
 // Pallet contents, with move-to-another-spot and remove (shipped/emptied).
 export default function PalletDetailDialog({ pallet, spots, onClose, onDone }) {
   const [moveTo, setMoveTo] = useState("");
   const [saving, setSaving] = useState(false);
+  const [del, setDel] = useState(null); // { line } for one lot's cases, {} for the whole pallet
+  const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => base44.auth.me() });
+  const isAdmin = me?.role === "admin";
   if (!pallet) return null;
   const itemIds = (pallet.lots || []).map(l => l.inventory_item_id);
 
@@ -33,7 +40,17 @@ export default function PalletDetailDialog({ pallet, spots, onClose, onDone }) {
         <div className="space-y-2">
           {mergeLots(pallet.lots).map((l, i) => (
             <div key={i} className="bg-muted/50 rounded px-3 py-2 text-sm">
-              <div className="flex justify-between"><span className="font-medium">{l.product_name}</span><span className="font-semibold">{l.cases} cs</span></div>
+              <div className="flex justify-between items-center gap-2">
+                <span className="font-medium">{l.product_name}</span>
+                <span className="flex items-center gap-1 shrink-0">
+                  <span className="font-semibold">{l.cases} cs</span>
+                  {isAdmin && (
+                    <Button size="icon" variant="ghost" className="w-7 h-7 text-destructive" onClick={() => setDel({ line: l })}>
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  )}
+                </span>
+              </div>
               <p className="text-xs text-muted-foreground font-mono">{l.lot_number} · Exp {l.expiry_date || "—"}</p>
             </div>
           ))}
@@ -52,6 +69,24 @@ export default function PalletDetailDialog({ pallet, spots, onClose, onDone }) {
             run({ status: "removed", removed_at: new Date().toISOString() })}>
           Remove Pallet (shipped / emptied)
         </Button>
+        {isAdmin && (
+          <Button variant="outline" className="gap-2 text-destructive border-destructive/40 hover:bg-destructive/10" disabled={saving} onClick={() => setDel({})}>
+            <Trash2 className="w-4 h-4" /> Delete Pallet and Its Cases
+          </Button>
+        )}
+        {del && (
+          <DeleteCasesDialog
+            title={del.line ? `Delete cases of ${del.line.product_name}?` : `Delete pallet ${pallet.pallet_number || ""}?`}
+            description={del.line ? `Lot ${del.line.lot_number} on ${pallet.location}.` : `Every case on this pallet at ${pallet.location} is deleted with it.`}
+            maxCases={del.line ? del.line.cases : undefined}
+            onClose={() => setDel(null)}
+            onConfirm={async ({ cases, initials, reason }) => {
+              await deletePalletCases({ pallet, line: del.line, cases, initials, reason });
+              setDel(null);
+              onDone();
+            }}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );

@@ -3,13 +3,20 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { PackagePlus } from "lucide-react";
+import { PackagePlus, Trash2 } from "lucide-react";
+import { base44 } from "@/api/base44Client";
+import { useQuery } from "@tanstack/react-query";
 import BuildPalletDialog from "./BuildPalletDialog";
+import DeleteCasesDialog from "./DeleteCasesDialog";
+import { deleteQueueCases } from "@/lib/warehouseDelete";
 
 // FG lots not yet on a pallet, grouped by product + lot so new cases of the same lot stack on one row.
 export default function PutAwayQueue({ rows, spots, onDone }) {
   const [selected, setSelected] = useState({}); // groupKey -> cases
   const [open, setOpen] = useState(false);
+  const [del, setDel] = useState(null); // queue group an admin is deleting cases from
+  const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => base44.auth.me() });
+  const isAdmin = me?.role === "admin";
 
   const groups = useMemo(() => {
     const map = {};
@@ -64,10 +71,15 @@ export default function PutAwayQueue({ rows, spots, onDone }) {
             </div>
             <span className="col-span-3 font-mono text-xs truncate">{g.lot_number}</span>
             <span className="col-span-2 text-right font-semibold">{g.remainingCases} cs</span>
-            <div className="col-span-2">
+            <div className="col-span-2 flex items-center justify-end gap-1">
               {selected[g.key] !== undefined && (
                 <Input type="number" className="h-8 text-right" value={selected[g.key]} max={g.remainingCases}
                   onChange={e => setSelected(s => ({ ...s, [g.key]: Math.min(g.remainingCases, Number(e.target.value)) }))} />
+              )}
+              {isAdmin && (
+                <Button size="icon" variant="ghost" className="w-7 h-7 shrink-0 text-destructive" onClick={() => setDel(g)}>
+                  <Trash2 className="w-3.5 h-3.5" />
+                </Button>
               )}
             </div>
           </div>
@@ -75,6 +87,20 @@ export default function PutAwayQueue({ rows, spots, onDone }) {
       </Card>
       <BuildPalletDialog open={open} onClose={() => setOpen(false)} lots={chosen} spots={spots}
         onDone={() => { setOpen(false); setSelected({}); onDone(); }} />
+      {del && (
+        <DeleteCasesDialog
+          title={`Delete cases of ${del.product_name}?`}
+          description={`Lot ${del.lot_number}, not yet on a pallet.`}
+          maxCases={del.remainingCases}
+          onClose={() => setDel(null)}
+          onConfirm={async ({ cases, initials, reason }) => {
+            await deleteQueueCases({ members: del.members, cases, initials, reason });
+            setDel(null);
+            setSelected({});
+            onDone();
+          }}
+        />
+      )}
     </div>
   );
 }
