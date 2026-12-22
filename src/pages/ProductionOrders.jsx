@@ -9,6 +9,7 @@ import PageHeader from "@/components/shared/PageHeader";
 import StatusBadge from "@/components/shared/StatusBadge";
 import ProductionOrderFormDialog from "@/components/production-orders/ProductionOrderFormDialog";
 import OrderStagesPanel from "@/components/production/OrderStagesPanel";
+import OrderYieldLine from "@/components/production-orders/OrderYieldLine";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { isUserAdminOrSupervisor } from "@/lib/accessControl";
@@ -252,6 +253,24 @@ export default function ProductionOrders() {
   const archivedOrders = orders.filter(o => o.archived);
   const visibleOrders = tab === "archived" ? archivedOrders : activeOrders;
 
+  // Oven and packing weights for archived orders, to show each one's actual yield.
+  const archivedIds = archivedOrders.map(o => o.id);
+  const { data: yieldStages = [] } = useQuery({
+    queryKey: ["archivedYieldStages", archivedIds.length],
+    queryFn: () => base44.entities.ProductionStage.filter(
+      { order_id: { $in: archivedIds }, status: "completed", capability_key: { $regex: "cook|ovencooling|pack" } }, "created_date", 2000
+    ),
+    enabled: tab === "archived" && archivedIds.length > 0,
+  });
+  const { data: carryIns = [] } = useQuery({
+    queryKey: ["archivedYieldCarryIns", archivedIds.length],
+    queryFn: () => base44.entities.UnfinishedCase.filter({ consumed_order_id: { $in: archivedIds } }),
+    enabled: tab === "archived" && archivedIds.length > 0,
+  });
+  const carryInLbs = (orderId) => carryIns
+    .filter(c => c.consumed_order_id === orderId && c.source_order_id !== orderId)
+    .reduce((s, c) => s + (c.lbs || 0), 0);
+
   const handleSave = (data) => {
     if (editingOrder) {
       // When updating, ensure flow info is preserved
@@ -306,6 +325,13 @@ export default function ProductionOrders() {
                     <div>
                       <CardTitle className="text-base">{order.product_name}</CardTitle>
                       <p className="text-xs text-muted-foreground">Order #{order.order_number} · {order.quantity_to_produce} lbs · {order.flow_name || "No flow"}</p>
+                      {order.archived && (
+                        <OrderYieldLine
+                          stages={yieldStages.filter(s => s.order_id === order.id)}
+                          carryInLbs={carryInLbs(order.id)}
+                          setYield={products.find(p => p.id === order.product_id)?.yield_percent}
+                        />
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap justify-end">
