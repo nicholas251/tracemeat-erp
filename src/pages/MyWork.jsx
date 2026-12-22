@@ -75,12 +75,16 @@ export default function MyWork() {
 
   if (capKeys.includes(FIRST_STEP_KEY)) {
     return (
-      <BlendingDashboard
-        user={user}
-        profile={activeProfile}
-        singleProfile={isSingleProfile}
-        onBack={!isSingleProfile ? () => setActiveProfileId(null) : null}
-      />
+      <>
+        <BlendingDashboard
+          user={user}
+          profile={activeProfile}
+          singleProfile={isSingleProfile}
+          onBack={!isSingleProfile ? () => setActiveProfileId(null) : null}
+        />
+        {/* The profile's non-blending cards (e.g. mixer) open the same way as every other profile. */}
+        <StageDashboard user={user} profile={activeProfile} embedded excludeKeys={["blending"]} />
+      </>
     );
   }
 

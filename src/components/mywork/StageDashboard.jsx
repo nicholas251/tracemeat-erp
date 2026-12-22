@@ -12,7 +12,9 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import CarryOverToPack from "@/components/dashboard/CarryOverToPack";
 import { useEntitySync } from "@/hooks/useEntitySync";
 
-export default function StageDashboard({ user, profile, onBack, singleProfile = false }) {
+// embedded: shown under another job list (no header, hidden when empty).
+// excludeKeys: stage types the other list already shows.
+export default function StageDashboard({ user, profile, onBack, singleProfile = false, embedded = false, excludeKeys = [] }) {
   const [activeStage, setActiveStage] = useState(null);
   const queryClient = useQueryClient();
 
@@ -64,8 +66,11 @@ export default function StageDashboard({ user, profile, onBack, singleProfile = 
   // should also see the racking stage that gets auto-created after tumbling completes.
   const showRacking = capKeys.includes("tumble") || capKeys.includes("tumbling");
   const myStages = allStages.filter(s => {
+    if (excludeKeys.includes(s.capability_key)) return false;
+    // A card belongs to this profile by stage type, or because the flow assigned the step to it.
     const isAssigned =
       capKeys.includes(s.capability_key) ||
+      (s.work_profile_id && s.work_profile_id === profile.id) ||
       (showChilling && s.capability_key === "chilling") ||
       (showRacking && (s.capability_key === "racking" || s.capability_key === "racking_product"));
     return isAssigned && (s.status === "in_progress" || s.status === "available");
@@ -149,17 +154,23 @@ export default function StageDashboard({ user, profile, onBack, singleProfile = 
     </>
   );
 
+  if (embedded && myStages.length === 0) return null;
+
   return (
-    <div className="max-w-4xl mx-auto">
-      <PageHeader
-        title={title}
-        subtitle={`${user?.full_name} · ${new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}`}
-        actions={onBack && (
-          <Button variant="outline" size="sm" onClick={onBack} className="gap-1">
-            <ChevronLeft className="w-3.5 h-3.5" /> Profiles
-          </Button>
-        )}
-      />
+    <div className={embedded ? "max-w-4xl mx-auto px-4 md:px-6 pb-6" : "max-w-4xl mx-auto"}>
+      {embedded ? (
+        <h3 className="text-sm font-semibold mb-2">Other jobs</h3>
+      ) : (
+        <PageHeader
+          title={title}
+          subtitle={`${user?.full_name} · ${new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}`}
+          actions={onBack && (
+            <Button variant="outline" size="sm" onClick={onBack} className="gap-1">
+              <ChevronLeft className="w-3.5 h-3.5" /> Profiles
+            </Button>
+          )}
+        />
+      )}
 
       {showCarryOverTab ? (
         <Tabs defaultValue="jobs">

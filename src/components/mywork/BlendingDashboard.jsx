@@ -28,7 +28,8 @@ export default function BlendingDashboard({ user, profile, onBack }) {
   const { data: stages = [] } = useQuery({
     queryKey: ["blendingStages"],
     queryFn: () => base44.entities.ProductionStage.filter({
-      capability_key: "blending"
+      capability_key: "blending",
+      status: { $in: ["available", "in_progress"] }
     }, "created_date", 200),
   });
 
