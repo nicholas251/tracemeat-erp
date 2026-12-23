@@ -466,7 +466,7 @@ export default function ProductFormDialog({ open, onClose, onSave, product, flow
                   </div>
                 </>
               )}
-              {!form.no_casings && <CasingInventoryFields form={form} update={update} buckets={buckets} />}
+              <CasingInventoryFields form={form} update={update} buckets={buckets} />
               </div>
               </TabsContent>
         </Tabs>

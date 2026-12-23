@@ -1,6 +1,7 @@
 import React from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export default function CasingInventoryFields({ form, update, buckets }) {
@@ -11,6 +12,14 @@ export default function CasingInventoryFields({ form, update, buckets }) {
         <p className="text-sm font-medium">Casing Inventory (Linking)</p>
         <p className="text-xs text-muted-foreground">Casings deducted from inventory per linking batch.</p>
       </div>
+      <div className="md:col-span-2 flex items-center justify-between rounded-lg border p-3">
+        <div>
+          <Label>Uses casings</Label>
+          <p className="text-xs text-muted-foreground mt-0.5">Turn off for products made without casings</p>
+        </div>
+        <Switch checked={!form.no_casings} onCheckedChange={v => update("no_casings", !v)} />
+      </div>
+      {!form.no_casings && <>
       <div className="space-y-2">
         <Label>Casing Bucket</Label>
         <Select
@@ -35,6 +44,7 @@ export default function CasingInventoryFields({ form, update, buckets }) {
           placeholder="e.g. 5"
         />
       </div>
+      </>}
     </div>
   );
 }

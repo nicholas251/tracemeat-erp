@@ -57,7 +57,7 @@ const EMPTY = {
   cure_bucket_id: "", cure_bucket_name: "",
   mixer_duration_minutes: "",
   link_merge_batches: false, link_merge_ratio: 2,
-  casing_bucket_id: "", casing_bucket_name: "", casing_qty_per_batch_lbs: "",
+  no_casings: false, casing_bucket_id: "", casing_bucket_name: "", casing_qty_per_batch_lbs: "",
   tumble_batch_lbs: "", tumble_lbs_per_rack: "", tumble_duration_minutes: "", yield_percent: "",
   smokehouse_cook_method: "steam", smokehouse_target_temp_c: "", smokehouse_duration_minutes: "",
   package_size: "", package_size_oz: "", packages_per_case: "", packaging_type: "vacuum_sealed",
@@ -584,6 +584,11 @@ export default function ProductSetupWizard({ open, onClose, onSave }) {
               <div className="border-t pt-4 space-y-3">
                 <p className="text-sm font-medium">Casing Inventory</p>
                 <p className="text-xs text-muted-foreground">Link an inventory bucket for casings so stock levels can be tracked.</p>
+                <div className="flex items-center gap-3">
+                  <Switch id="uses_casings" checked={!form.no_casings} onCheckedChange={v => up("no_casings", !v)} />
+                  <Label htmlFor="uses_casings" className="mb-0 cursor-pointer">Uses casings</Label>
+                </div>
+                {!form.no_casings && <>
                 <div className="space-y-1.5">
                   <Label>Casing Bucket</Label>
                   <Select
@@ -613,6 +618,7 @@ export default function ProductSetupWizard({ open, onClose, onSave }) {
                     placeholder="e.g. 5.0"
                   />
                 </div>
+                </>}
               </div>
             </div>
           )}
