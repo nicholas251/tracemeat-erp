@@ -1,10 +1,12 @@
-import React from "react";
+import React, { useState } from "react";
+import ArchivedPODialog from "@/components/receiving/ArchivedPODialog";
 import { Card, CardContent } from "@/components/ui/card";
 import StatusBadge from "@/components/shared/StatusBadge";
 import { format } from "date-fns";
 import { Archive } from "lucide-react";
 
 export default function ReceivingArchive({ pos }) {
+  const [openId, setOpenId] = useState(null);
   if (pos.length === 0) {
     return (
       <Card>
@@ -15,7 +17,7 @@ export default function ReceivingArchive({ pos }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
       {pos.map(po => (
-        <Card key={po.id} className="bg-muted/30">
+        <Card key={po.id} className="bg-muted/30 cursor-pointer hover:shadow-md hover:border-primary/40 transition-all" onClick={() => setOpenId(po.id)}>
           <CardContent className="pt-4 space-y-2">
             <div className="flex items-center gap-2">
               <Archive className="w-4 h-4 text-muted-foreground" />
@@ -34,6 +36,7 @@ export default function ReceivingArchive({ pos }) {
           </CardContent>
         </Card>
       ))}
+      <ArchivedPODialog po={pos.find(p => p.id === openId)} onClose={() => setOpenId(null)} />
     </div>
   );
 }
