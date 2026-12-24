@@ -264,7 +264,9 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
     ? parseFloat((mainCaseLbs + splitLbs - effectiveInputLbs).toFixed(2)) : 0;
   const packOver = packOverLbs > 0.01;
 
-  const canProceed = !packOver && (isLinking ? (!!cookBatch && casingOk)
+  // Going over is allowed: the weight from cooling is calculated, so the real count wins
+  // and shows as a yield gain.
+  const canProceed = (isLinking ? (!!cookBatch && casingOk)
      : isRacking ? ((cookPlan?.racks?.some(r => r.released) || !!cookPlan?.carriedPartial) && (!isRawRacking || !!form.protein_bucket_id))
      : isPackaging ? (caseCount > 0 || form.unfinished_allocated || splitLbs > 0) && (packagingRemainderLbs <= 0.001 || !!form.unfinished_allocated || !!form.remainder_is_loss) && caseWeights.slice(0, caseCount).filter(c => c?.weight_lbs > 0).length === caseCount
      : isMixerInputs ? (!!form.pork_lot_confirmed && (stage?.binder_lot_number ? !!form.binder_lot_confirmed : false))
@@ -352,16 +354,9 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
                     ...(isFryStep ? { output_qty_lbs: parseFloat(((stage?.input_qty_lbs || 0) + (val.lots || []).reduce((s, l) => s + (Number(l.spice_mix_qty_lbs) || 0), 0)).toFixed(2)) } : {}),
                   }));
                 } else if (field.type === "finished_product_split") {
-                  // The main case count starts pre-filled with every full case, which leaves
-                  // nothing to split. When a split needs more weight than is left, lower the
-                  // main count to make room so the split is never blocked as "over".
-                  const newSplitLbs = (val || []).reduce((s, sp) => s + ((Number(sp.quantity_cases) || 0) * (sp.case_weight_lbs || 0)), 0);
-                  const maxMain = caseWeightLbs > 0 ? Math.max(0, Math.floor((effectiveInputLbs - newSplitLbs + 0.001) / caseWeightLbs)) : null;
-                  setForm(f => ({
-                    ...f,
-                    [field.key]: val,
-                    ...(maxMain !== null && (Number(f.packages_produced) || 0) > maxMain ? { packages_produced: maxMain } : {}),
-                  }));
+                  // The main product's cases are kept exactly as entered; splits may go over
+                  // the expected weight and the difference is reported as yield.
+                  setForm(f => ({ ...f, [field.key]: val }));
                 } else {
                   setForm(f => ({ ...f, [field.key]: val }));
                 }
@@ -527,8 +522,8 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
       )}
 
       {packOver && (
-        <div className="text-xs text-destructive bg-destructive/5 border border-destructive/40 rounded-lg p-2.5">
-          Over by {packOverLbs.toFixed(2)} lbs. The cases entered add up to more than the {effectiveInputLbs.toFixed(2)} lbs available. Lower the cases for this product or the splits to continue.
+        <div className="text-xs text-amber-700 bg-amber-50 border border-amber-300 rounded-lg p-2.5">
+          Over by {packOverLbs.toFixed(2)} lbs. The cases entered add up to more than the {effectiveInputLbs.toFixed(2)} lbs expected. You can still continue: the extra is reported as a yield gain.
         </div>
       )}
 
