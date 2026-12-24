@@ -352,9 +352,16 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
                     ...(isFryStep ? { output_qty_lbs: parseFloat(((stage?.input_qty_lbs || 0) + (val.lots || []).reduce((s, l) => s + (Number(l.spice_mix_qty_lbs) || 0), 0)).toFixed(2)) } : {}),
                   }));
                 } else if (field.type === "finished_product_split") {
-                  // The main product's cases are kept as entered and go to inventory; splits
-                  // only draw from the weight left after them (over-allocation is blocked below).
-                  setForm(f => ({ ...f, [field.key]: val }));
+                  // The main case count starts pre-filled with every full case, which leaves
+                  // nothing to split. When a split needs more weight than is left, lower the
+                  // main count to make room so the split is never blocked as "over".
+                  const newSplitLbs = (val || []).reduce((s, sp) => s + ((Number(sp.quantity_cases) || 0) * (sp.case_weight_lbs || 0)), 0);
+                  const maxMain = caseWeightLbs > 0 ? Math.max(0, Math.floor((effectiveInputLbs - newSplitLbs + 0.001) / caseWeightLbs)) : null;
+                  setForm(f => ({
+                    ...f,
+                    [field.key]: val,
+                    ...(maxMain !== null && (Number(f.packages_produced) || 0) > maxMain ? { packages_produced: maxMain } : {}),
+                  }));
                 } else {
                   setForm(f => ({ ...f, [field.key]: val }));
                 }
