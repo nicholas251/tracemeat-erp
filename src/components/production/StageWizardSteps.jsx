@@ -266,7 +266,7 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
 
   const canProceed = !packOver && (isLinking ? (!!cookBatch && casingOk)
      : isRacking ? ((cookPlan?.racks?.some(r => r.released) || !!cookPlan?.carriedPartial) && (!isRawRacking || !!form.protein_bucket_id))
-     : isPackaging ? (caseCount > 0 || form.unfinished_allocated) && (packagingRemainderLbs <= 0.001 || !!form.unfinished_allocated || !!form.remainder_is_loss) && caseWeights.slice(0, caseCount).filter(c => c?.weight_lbs > 0).length === caseCount
+     : isPackaging ? (caseCount > 0 || form.unfinished_allocated || splitLbs > 0) && (packagingRemainderLbs <= 0.001 || !!form.unfinished_allocated || !!form.remainder_is_loss) && caseWeights.slice(0, caseCount).filter(c => c?.weight_lbs > 0).length === caseCount
      : isMixerInputs ? (!!form.pork_lot_confirmed && (stage?.binder_lot_number ? !!form.binder_lot_confirmed : false))
      : isCookStage ? (cookTempEntered && (!cookTempTooLow || tempInitials) && !cookNeedsBatch)
      : isChillStage ? (chillTempEntered && (!chillTempTooHigh || tempInitials))

@@ -18,7 +18,7 @@ export default function UnfinishedCaseAllocator({ remainderLbs = 0, lotContribut
         <div className="flex items-start gap-2">
           <Boxes className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
           <div>
-            <p className="text-sm font-semibold text-amber-900">Is the remaining weight carry-over?</p>
+            <p className="text-sm font-semibold text-amber-900">Finish the left over weight: is it carry-over?</p>
             <p className="text-xs text-amber-700 mt-0.5">
               {remainderLbs.toFixed(2)} lbs left over{caseWeightLbs > 0 && remainderLbs >= caseWeightLbs ? ` (~${Math.floor(remainderLbs / caseWeightLbs)} cases)` : ""}. Choose carry-over only if the product is physically there to pack later. Otherwise it is recorded as loss.
             </p>
@@ -40,7 +40,7 @@ export default function UnfinishedCaseAllocator({ remainderLbs = 0, lotContribut
           <div className="flex items-center justify-between gap-2">
             <div className={`flex items-center gap-2 text-sm font-semibold ${allocated ? "text-chart-2" : "text-amber-800"}`}>
               {allocated ? <Check className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}
-              {allocated ? "Parked as carry-over" : `Not carry-over: ${remainderLbs.toFixed(2)} lbs recorded as loss`}
+              {allocated ? "Parked as carry-over" : `Marked complete: ${remainderLbs.toFixed(2)} lbs recorded as loss`}
             </div>
             <Button size="sm" variant="ghost" onClick={onReset} className="text-amber-800 hover:bg-amber-100">Change</Button>
           </div>
@@ -50,7 +50,7 @@ export default function UnfinishedCaseAllocator({ remainderLbs = 0, lotContribut
               <Boxes className="w-4 h-4" /> Yes, carry over
             </Button>
             <Button size="sm" variant="outline" onClick={onLoss} className="gap-2 border-amber-400 text-amber-800 hover:bg-amber-100">
-              <TrendingDown className="w-4 h-4" /> No, it's loss
+              <TrendingDown className="w-4 h-4" /> No, mark complete
             </Button>
           </div>
         )}

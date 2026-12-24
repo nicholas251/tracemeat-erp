@@ -46,7 +46,10 @@ export default function ProductSplitAllocator({ compatibleProducts = [], splits 
     const caseWeightLbs = product?.case_weight_lbs || 0;
     return s + ((Number(sp.quantity_cases) || 0) * caseWeightLbs);
   }, 0);
-  const isBalanced = totalAllocatedLbs > 0 && Math.abs(totalAllocatedLbs - totalLbs) < 0.01;
+  // A split does not have to use all the weight: what is left is finished off below
+  // as carry-over or loss. Only going over the available weight is a problem.
+  const isBalanced = totalAllocatedLbs > 0 && totalAllocatedLbs - totalLbs < 0.01;
+  const leftOverLbs = Math.max(0, totalLbs - totalAllocatedLbs);
 
   return (
     <div className="space-y-4">
@@ -132,12 +135,13 @@ export default function ProductSplitAllocator({ compatibleProducts = [], splits 
               {totalAllocatedLbs.toFixed(2)} / {totalLbs.toFixed(2)} lbs
             </span>
           </div>
-          {!isBalanced && (
-            <p className={`text-xs ${isBalanced ? "text-chart-2" : "text-amber-700"}`}>
-              {totalAllocatedLbs < totalLbs
-                ? `Remaining: ${(totalLbs - totalAllocatedLbs).toFixed(2)} lbs`
-                : `Over by: ${(totalAllocatedLbs - totalLbs).toFixed(2)} lbs`}
+          {leftOverLbs >= 0.01 && (
+            <p className="text-xs text-muted-foreground">
+              {leftOverLbs.toFixed(2)} lbs left over. The split does not have to use it all: mark the left over as complete below.
             </p>
+          )}
+          {totalAllocatedLbs - totalLbs >= 0.01 && (
+            <p className="text-xs text-amber-700">Over by: {(totalAllocatedLbs - totalLbs).toFixed(2)} lbs</p>
           )}
         </div>
       )}
