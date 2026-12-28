@@ -350,6 +350,13 @@ export default function StageWizard({ stage, open, onClose, onCompleted, startBa
         .map(sb => parseInt(sb.label?.match(/#(\d+)/)?.[1], 10)));
       while (done.has(firstOpen) && firstOpen < totalBatches) firstOpen++;
     }
+    // Random-weight packing: pick up the case weights saved before the card was last closed.
+    if (capKey === "packaging" && product?.varied_weights) {
+      const live = await base44.entities.ProductionStage.get(stage.id);
+      if (live?.cases?.length) {
+        setForm(f => f.case_weights?.length ? f : { ...f, packages_produced: live.cases.length, case_weights: live.cases });
+      }
+    }
     setStep(startBatchNumber ?? firstOpen);
   };
 

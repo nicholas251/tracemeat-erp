@@ -1,5 +1,6 @@
 import React from "react";
 import { caseWeightOf } from "@/lib/caseWeight";
+import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CheckCircle2, ChevronLeft, Play, AlertCircle } from "lucide-react";
@@ -506,6 +507,10 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
                     setCaseWeights(updated);
                     setForm(prev => ({ ...prev, case_weights: updated }));
                   }}
+                  // Save progress as each weight is entered, so leaving the card loses nothing.
+                  onBlur={() => base44.entities.ProductionStage.update(stage.id, {
+                    cases: Array.from({ length: caseCount }, (_, n) => ({ case_number: n + 1, weight_lbs: caseWeights[n]?.weight_lbs || 0 })),
+                  })}
                   className="h-8 px-2 border border-input rounded text-sm"
                   placeholder="lbs"
                 />
