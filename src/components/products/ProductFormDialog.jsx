@@ -321,6 +321,19 @@ export default function ProductFormDialog({ open, onClose, onSave, product, flow
               <Label>Cure per Batch (lbs)</Label>
               <Input type="number" step="0.01" value={form.chop_cure_lbs || ""} onChange={e => update("chop_cure_lbs", e.target.value)} placeholder="e.g. 0.56" />
             </div>
+            <div className="space-y-2">
+              <Label>Cure Inventory Bucket</Label>
+              <Select
+                value={form.cure_bucket_id || ""}
+                onValueChange={v => setForm(prev => ({ ...prev, cure_bucket_id: v, cure_bucket_name: buckets.find(b => b.id === v)?.name || "" }))}
+              >
+                <SelectTrigger><SelectValue placeholder="Select cure bucket..." /></SelectTrigger>
+                <SelectContent>
+                  {buckets.filter(b => b.category === "spice" && b.status !== "inactive").map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">The bucket cure is reserved and deducted from.</p>
+            </div>
             {form.blend_batch_lbs && (
               <div className="bg-muted/40 rounded-lg p-3 text-xs space-y-1">
                 <p className="font-semibold text-foreground">Batch weight summary</p>
