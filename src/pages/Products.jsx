@@ -11,6 +11,8 @@ import ProductFormDialog from "@/components/products/ProductFormDialog";
 import ProductSetupWizard from "@/components/products/ProductSetupWizard";
 import RecipeFormDialog from "@/components/recipes/RecipeFormDialog";
 import ImportProductsDialog from "@/components/products/ImportProductsDialog";
+import ProductYieldLine from "@/components/products/ProductYieldLine";
+import useActualYields from "@/hooks/useActualYields";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel,
   AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
@@ -25,6 +27,7 @@ export default function Products() {
   const [showImport, setShowImport] = useState(false);
   const [search, setSearch] = useState("");
   const queryClient = useQueryClient();
+  const actualYields = useActualYields();
 
   const { data: products = [], isLoading } = useQuery({
     queryKey: ["products"],
@@ -133,12 +136,10 @@ export default function Products() {
                    <p className="capitalize">{(product.category || "").replace(/_/g, " ")}</p>
                    {product.packaging_type && <p className="capitalize">{(product.packaging_type || "").replace(/_/g, " ")}{product.package_size ? ` · ${product.package_size < 1 ? (product.package_size * 16).toFixed(0) + " oz" : product.package_size + " lbs"}/pack` : ""}</p>}
                    {product.shelf_life_days && <p>{product.shelf_life_days} day shelf life</p>}
-                   {(() => {
-                     const y = product.yield_percent || recipes.find(r => r.id === product.recipe_id)?.yield_percent;
-                     return y
-                       ? <p className="text-xs text-amber-600 font-medium">Yield: {y}%</p>
-                       : <p className="text-xs text-muted-foreground">Yield: not set</p>;
-                   })()}
+                   <ProductYieldLine
+                     setYield={product.yield_percent || recipes.find(r => r.id === product.recipe_id)?.yield_percent}
+                     actual={actualYields[product.id]}
+                   />
                    {product.flow_name && <p className="text-xs text-primary font-medium">Flow: {product.flow_name}</p>}
                  </div>
                 <div className="flex gap-2">
