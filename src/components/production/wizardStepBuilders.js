@@ -75,7 +75,7 @@ export function buildMeasurementSteps(stage, product, capKey, casingBuckets = []
       fields: [
         { key: "casing_bucket_id", label: "Casings Used", type: "casing_select", options: casingBuckets, defaultValue: product?.casing_bucket_id || undefined },
         { key: "casing_qty_lbs", label: "Casing Qty Used (in the casing's unit)", type: "number", defaultValue: product?.casing_qty_per_batch_lbs || undefined },
-        { key: "output_qty_lbs", label: "Output Qty (lbs)", type: "number" },
+        { key: "output_qty_lbs", label: "Meat Weight Linked (lbs)", type: "number", defaultValue: Number(stage?.input_qty_lbs) || undefined },
       ],
     });
     // Cook batch assembly is handled via the separate cook_batch state, not a field step

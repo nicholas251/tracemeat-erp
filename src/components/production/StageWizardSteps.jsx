@@ -25,6 +25,7 @@ import BlendInputSummary from "@/components/production/wizard/BlendInputSummary"
 import ChopWeightCheck from "@/components/production/wizard/ChopWeightCheck";
 import RackingProteinPicker from "@/components/production/wizard/RackingProteinPicker";
 import { chopIsOverweight } from "@/lib/chopWeight";
+import LinkWeightCheck, { linkWeightIsOff } from "@/components/production/wizard/LinkWeightCheck";
 
 export function IntroStep({ stage, capKey, stageLabel, resolvedBatches, measureSteps, product, saving, onStart, usesIngredientBatches }) {
   const isAlreadyStarted = stage?.status === "in_progress";
@@ -267,7 +268,8 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
 
   // Going over is allowed: the weight from cooling is calculated, so the real count wins
   // and shows as a yield gain.
-  const canProceed = (isLinking ? (!!cookBatch && casingOk)
+  const linkNeedsNote = isLinking && linkWeightIsOff(stage, form) && !form.link_weight_override_note?.trim();
+  const canProceed = (isLinking ? (!!cookBatch && casingOk && !linkNeedsNote)
      : isRacking ? ((cookPlan?.racks?.some(r => r.released) || !!cookPlan?.carriedPartial) && (!isRawRacking || !!form.protein_bucket_id))
      : isPackaging ? (caseCount > 0 || form.unfinished_allocated || splitLbs > 0) && (packagingRemainderLbs <= 0.001 || !!form.unfinished_allocated || !!form.remainder_is_loss) && caseWeights.slice(0, caseCount).filter(c => c?.weight_lbs > 0).length === caseCount
      : isMixerInputs ? (!!form.pork_lot_confirmed && (stage?.binder_lot_number ? !!form.binder_lot_confirmed : false))
@@ -369,6 +371,8 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
       )}
 
       {isChopStep && <ChopWeightCheck stage={stage} form={form} setForm={setForm} />}
+
+      {isLinking && <LinkWeightCheck stage={stage} form={form} setForm={setForm} />}
 
       {capKey === "packaging" && stepDef.id === "packaging" && (
         <div className="space-y-4">
