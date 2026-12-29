@@ -82,10 +82,16 @@ export async function pushPackagingToFinishedGoods({ stage, updates, form, query
 
       const shelfLifeDays = productData?.shelf_life_days || null;
 
-      // Calculate expiry for this split
+      // Each split uses ITS OWN product's shelf life, counted from the same start date as
+      // the original product (the day it was cooled). Falls back to the run's expiry only
+      // when the split product has no shelf life set.
       let splitExpiryDate = expiryDate;
-      if (!splitExpiryDate && shelfLifeDays) {
-        splitExpiryDate = addDaysStr(shelfLifeDays, today);
+      if (shelfLifeDays) {
+        const mainShelfDays = Number(productData0?.shelf_life_days) || 0;
+        const startDate = expiryDate && mainShelfDays
+          ? new Date(`${addDaysStr(-mainShelfDays, new Date(`${expiryDate}T00:00:00`))}T00:00:00`)
+          : today;
+        splitExpiryDate = addDaysStr(shelfLifeDays, startDate);
       }
 
       // Calculate cases for this split — use the quantity_cases directly from the split config
@@ -169,6 +175,7 @@ export async function pushPackagingToFinishedGoods({ stage, updates, form, query
   // Always create FG for original product with packages_produced cases
   const targetProductId = order.product_id;
   const productData = await base44.entities.Product.filter({ id: targetProductId }).then(r => r?.[0]);
+  const productData0 = productData; // the order's own product, read by the split helper above
   const shelfLifeDays = productData?.shelf_life_days || null;
   const caseWeightLbs = productData?.case_weight_lbs || 1;
 
