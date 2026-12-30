@@ -4,8 +4,9 @@ import { CheckCircle2, ChevronLeft, AlertCircle } from "lucide-react";
 import { computePackYield } from "@/lib/packYield";
 import PackYieldSummary from "./PackYieldSummary";
 import CookLossVariance from "./CookLossVariance";
+import PackOverOvenCheck from "./PackOverOvenCheck";
 
-export default function FinalStep({ stage, capKey, stageLabel, resolvedBatches, form, cookBatch, cookPlan, persistedRacks = [], product, saving, onBack, onComplete }) {
+export default function FinalStep({ stage, capKey, stageLabel, resolvedBatches, form, setForm, cookBatch, cookPlan, persistedRacks = [], product, saving, onBack, onComplete }) {
   const isLinking = capKey === "linking";
   const isRacking = capKey === "racking" || capKey === "racking_product";
   const isCooking = capKey === "cooking";
@@ -18,6 +19,9 @@ export default function FinalStep({ stage, capKey, stageLabel, resolvedBatches, 
     computePackYield(stage, form, product);
   // Everything may be split to another product, leaving nothing packed on this card.
   const packHasOutput = packAllocatedLbs > 0 || packMovedLbs > 0;
+  // More packed than went into the oven: needs a written reason before completing.
+  const packOverOven = isPackagingStage && !!packCook && packAllocatedLbs > 0 && packCook.actualYield > 100;
+  const overOvenOk = !packOverOven || !!(form.over_oven_reason || "").trim();
 
   const releasedRacks = isRacking && cookPlan?.racks ? cookPlan.racks.filter(r => r.released) : [];
   const releasedLbs = parseFloat(releasedRacks.reduce((s, r) => s + (r.lbs || 0), 0).toFixed(2));
@@ -38,7 +42,7 @@ export default function FinalStep({ stage, capKey, stageLabel, resolvedBatches, 
   const canComplete = isLinking ? !!cookBatch
     : isRacking ? (releasedRacks.length > 0 || persistedReleasedCount > 0 || !!cookPlan?.carriedPartial)
     : isCooking ? !!cookBatch
-    : isPackagingStage ? (packHasOutput && (!isPackaging || (form.case_weights || []).length >= (parseInt(form.packages_produced) || 0)))
+    : isPackagingStage ? (packHasOutput && overOvenOk && (!isPackaging || (form.case_weights || []).length >= (parseInt(form.packages_produced) || 0)))
     : true;
 
   return (
@@ -101,6 +105,14 @@ export default function FinalStep({ stage, capKey, stageLabel, resolvedBatches, 
               yieldPct={packYieldPct}
             />
             {packCook && packAllocatedLbs > 0 && <CookLossVariance cook={packCook} />}
+            {packOverOven && (
+              <PackOverOvenCheck
+                cook={packCook}
+                packedLbs={packAllocatedLbs}
+                reason={form.over_oven_reason}
+                onChange={(v) => setForm(f => ({ ...f, over_oven_reason: v }))}
+              />
+            )}
             {form.finished_product_splits && Array.isArray(form.finished_product_splits) && form.finished_product_splits.length > 0 && (
               <div className="space-y-1 pt-1">
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Split: new packing cards</p>

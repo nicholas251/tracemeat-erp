@@ -84,5 +84,8 @@ export function applyPackYield(updates, stage, form, product) {
     const c = y.cook;
     const cookNote = `Cook loss ${c.actualLoss}% vs set point ${c.setLoss}% (${c.deltaPts >= 0 ? "+" : ""}${c.deltaPts} pts yield)`;
     updates.notes = [updates.notes, cookNote].filter(Boolean).join(" · ");
+    if (c.actualYield > 100 && (form.over_oven_reason || "").trim()) {
+      updates.notes = `${updates.notes} · Packed more than oven weight, reason: ${form.over_oven_reason.trim()}`;
+    }
   }
 }

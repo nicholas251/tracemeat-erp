@@ -1487,6 +1487,7 @@ export default function StageWizard({ stage, open, onClose, onCompleted, startBa
               stageLabel={stageLabel}
               resolvedBatches={resolvedBatches}
               form={form}
+              setForm={setForm}
               cookBatch={cookBatch}
               cookPlan={cookPlan}
               persistedRacks={persistedRacks}
