@@ -7,6 +7,7 @@ import StageWizard from "./StageWizard";
 import SousVidePackWizard from "./SousVidePackWizard";
 import TumbleWizard from "./TumbleWizard";
 import MakeFullBatchButton from "./MakeFullBatchButton";
+import CompletedStagesList from "./CompletedStagesList";
 
 const STATUS_CONFIG = {
   locked:      { icon: Lock,         color: "text-muted-foreground",  bg: "bg-muted/30 border-dashed" },
@@ -51,16 +52,11 @@ export default function OrderStagesPanel({ orderId, allowedCapabilityKeys = null
 
   // Finished work drops off the pipeline — otherwise every completed batch card
   // (9 linking cards for 9 cook batches, etc.) piles up and buries the live steps.
-  const completedCount = stages.filter(s => s.status === "completed").length;
   const openStages = stages.filter(s => s.status !== "completed");
 
   return (
     <>
-      {completedCount > 0 && (
-        <p className="text-xs text-muted-foreground mb-2">
-          <span className="font-semibold text-chart-2">{completedCount}</span> step{completedCount === 1 ? "" : "s"} completed
-        </p>
-      )}
+      <CompletedStagesList orderId={orderId} stages={stages.filter(s => s.status === "completed")} />
       <div className="flex flex-wrap items-start gap-2">
         {openStages.sort((a, b) => a.step_number - b.step_number).map((stage, idx) => {
           const cfg = STATUS_CONFIG[stage.status] || STATUS_CONFIG.locked;
