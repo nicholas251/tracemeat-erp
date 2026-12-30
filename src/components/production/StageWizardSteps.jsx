@@ -25,7 +25,8 @@ import BlendInputSummary from "@/components/production/wizard/BlendInputSummary"
 import ChopWeightCheck from "@/components/production/wizard/ChopWeightCheck";
 import RackingProteinPicker from "@/components/production/wizard/RackingProteinPicker";
 import { chopIsOverweight } from "@/lib/chopWeight";
-import LinkWeightCheck, { linkWeightIsOff } from "@/components/production/wizard/LinkWeightCheck";
+import LinkWeightCheck, { linkWeightBlocked } from "@/components/production/wizard/LinkWeightCheck";
+import { useSupervisorAccess } from "@/hooks/useSupervisorAccess";
 
 export function IntroStep({ stage, capKey, stageLabel, resolvedBatches, measureSteps, product, saving, onStart, usesIngredientBatches }) {
   const isAlreadyStarted = stage?.status === "in_progress";
@@ -148,6 +149,7 @@ export function BatchConfirmStep({ batch, batchIdx, totalBatches, progressPct, o
 export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form, setForm, casingBuckets, cureInventory = [], compatibleHotdogProducts = [], capKey, stage, product, cookBatch, setCookBatch, cookPlan, setCookPlan, openPartialRack = null, rackCapacityLbs = 0, isFinalRacking = true, rackDefaultLot = "", persistedRacks = [], onReleaseRack, onUnreleaseRack, onBack, onNext, isLast, autoCalculatedCases = 0 }) {
   const [spiceShortNotes, setSpiceShortNotes] = React.useState("");
   const [caseWeights, setCaseWeights] = React.useState(form.case_weights || []);
+  const isSupervisor = useSupervisorAccess();
 
   React.useEffect(() => {
     const defaults = {};
@@ -275,7 +277,7 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
 
   // Going over is allowed: the weight from cooling is calculated, so the real count wins
   // and shows as a yield gain.
-  const linkNeedsNote = isLinking && linkWeightIsOff(stage, form) && !form.link_weight_override_note?.trim();
+  const linkNeedsNote = isLinking && linkWeightBlocked(stage, form, isSupervisor);
   const canProceed = (isLinking ? (!!cookBatch && casingOk && !linkNeedsNote)
      : isRacking ? ((cookPlan?.racks?.some(r => r.released) || !!cookPlan?.carriedPartial) && (!isRawRacking || !!form.protein_bucket_id))
      : isPackaging ? !reworkNeedsProduct && (caseCount > 0 || form.unfinished_allocated || splitLbs > 0) && (packagingRemainderLbs <= 0.001 || !!form.unfinished_allocated || !!form.remainder_is_loss) && caseWeights.slice(0, caseCount).filter(c => c?.weight_lbs > 0).length === caseCount
@@ -380,7 +382,7 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
 
       {isChopStep && <ChopWeightCheck stage={stage} form={form} setForm={setForm} />}
 
-      {isLinking && <LinkWeightCheck stage={stage} form={form} setForm={setForm} />}
+      {isLinking && <LinkWeightCheck stage={stage} form={form} setForm={setForm} isSupervisor={isSupervisor} />}
 
       {capKey === "packaging" && stepDef.id === "packaging" && (
         <div className="space-y-4">

@@ -10,6 +10,8 @@ import { fullChopBatchLbs, calcBlendBatchCount } from "@/lib/blendBatchMath";
 import { buildIngredientBatchesMultiple, buildMeasurementSteps } from "./wizardStepBuilders";
 import { caseWeightOf } from "@/lib/caseWeight";
 import { tagConsumedLots } from "@/lib/consumedLots";
+import { linkOverrideNote } from "@/components/production/wizard/LinkWeightCheck";
+import IncomingWeightWarning from "@/components/production/wizard/IncomingWeightWarning";
 import { addCoolingBatchToPackagingJob } from "./addToPackagingJob";
 import { applyPackYield } from "@/lib/packYield";
 import { applyChopWeightOverride } from "@/lib/chopWeight";
@@ -676,6 +678,8 @@ export default function StageWizard({ stage, open, onClose, onCompleted, startBa
           output_qty_lbs: form.output_qty_lbs || stage.input_qty_lbs || 0,
           ...form,
         };
+        const linkNote = linkOverrideNote(stage, form);
+        if (linkNote) updates.notes = [updates.notes, linkNote].filter(Boolean).join(" · ");
         // Deduct casings BEFORE closing the stage, and stop on a shortfall — otherwise a
         // short casing bucket left the linking stage completed and the cook batch built
         // with casings that were never taken out of inventory.
@@ -1415,6 +1419,7 @@ export default function StageWizard({ stage, open, onClose, onCompleted, startBa
 
         {/* ── Scrollable body ── */}
         <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
+          <IncomingWeightWarning stage={stage} order={wizardOrder} product={product} />
           {/* ── INTRO ── */}
           {step === 0 && (
             <IntroStep
