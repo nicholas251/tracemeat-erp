@@ -4,19 +4,38 @@
 // Total weight held back from racks for rework at packing (sous vide).
 export const reworkTotal = (rows) => (rows || []).reduce((s, r) => s + (Number(r.rework_lbs) || 0), 0);
 
+// Share of re-cooked rework that is lost in the second cook.
+export const RECOOK_LOSS = 0.25;
+
+// Rework by what happens to it. Re-cooked rework stays on the order and is packed here,
+// less the re-cook loss; loss leaves the order; split moves to another product's card.
+export function reworkBreakdown(rows) {
+  const sum = (d) => parseFloat((rows || [])
+    .filter(r => (r.disposition || "recook") === d)
+    .reduce((s, r) => s + (Number(r.rework_lbs) || 0), 0).toFixed(2));
+  const recookLbs = sum("recook");
+  const lossLbs = sum("loss");
+  const splitLbs = sum("split");
+  const recookLossLbs = parseFloat((recookLbs * RECOOK_LOSS).toFixed(2));
+  // Weight no longer available to pack on this card.
+  const removedLbs = parseFloat((lossLbs + splitLbs + recookLossLbs).toFixed(2));
+  return { recookLbs, lossLbs, splitLbs, recookLossLbs, removedLbs };
+}
+
 export function computePackYield(stage, form, product) {
   const carryoverLbs = (form.carryover_records || []).reduce((s, r) => s + (r.lbs || 0), 0);
-  // Rework is set aside before packing, so it is not expected in inventory.
   const reworkLbs = parseFloat(reworkTotal(form.rack_rework).toFixed(2));
+  const rework = reworkBreakdown(form.rack_rework);
   // Weight split to another product leaves this job: it is packed and counted on that
   // product's own packing card.
   const splits = Array.isArray(form.finished_product_splits) ? form.finished_product_splits : [];
-  const movedLbs = parseFloat(splits.reduce((s, raw) => {
+  const movedLbs = parseFloat((splits.reduce((s, raw) => {
     const sp = typeof raw === "string" ? JSON.parse(raw) : raw;
     return s + (Number(sp?.lbs) || 0);
-  }, 0).toFixed(2));
+  }, 0) + rework.splitLbs).toFixed(2));
   const cookedInLbs = (stage?.input_qty_lbs || 0) - movedLbs;
-  const expectedLbs = parseFloat(Math.max(0, cookedInLbs + carryoverLbs - reworkLbs).toFixed(2));
+  // Re-cooked rework is still expected in inventory, less its re-cook loss.
+  const expectedLbs = parseFloat(Math.max(0, cookedInLbs + carryoverLbs - rework.lossLbs - rework.recookLossLbs).toFixed(2));
   const originalLbs = (Number(form.packages_produced) || 0) * (product?.case_weight_lbs || 0);
   const unfinishedLbs = form.unfinished_allocated ? (Number(form.unfinished_remainder_lbs) || 0) : 0;
   const packedLbs = parseFloat((originalLbs + unfinishedLbs).toFixed(2));
@@ -29,7 +48,8 @@ export function computePackYield(stage, form, product) {
   let cook = null;
   if (setYield > 0 && cookedInLbs > 0) {
     const rawLbs = cookedInLbs / (setYield / 100);
-    const actualYield = ((packedLbs + reworkLbs - carryoverLbs) / rawLbs) * 100;
+    // Re-cooked rework is already in the packed weight; rework marked as loss is real loss.
+    const actualYield = ((packedLbs - carryoverLbs) / rawLbs) * 100;
     cook = {
       rawLbs: parseFloat(rawLbs.toFixed(2)),
       setYield,
@@ -40,7 +60,7 @@ export function computePackYield(stage, form, product) {
       deltaPts: parseFloat((actualYield - setYield).toFixed(1)),
     };
   }
-  return { expectedLbs, packedLbs, diffLbs, yieldPct, cook, reworkLbs, movedLbs };
+  return { expectedLbs, packedLbs, diffLbs, yieldPct, cook, reworkLbs, rework, movedLbs };
 }
 
 // Stamps the actual packed weight on the stage and notes any gain/loss.
@@ -48,7 +68,13 @@ export function applyPackYield(updates, stage, form, product) {
   const y = computePackYield(stage, form, product);
   updates.output_qty_lbs = y.packedLbs;
   if (y.reworkLbs > 0) {
-    updates.notes = [updates.notes, `Rework held back: ${y.reworkLbs} lbs`].filter(Boolean).join(" · ");
+    const r = y.rework;
+    const parts = [
+      r.recookLbs > 0 && `${r.recookLbs} lbs re-cooked (${r.recookLossLbs} lbs re-cook loss)`,
+      r.lossLbs > 0 && `${r.lossLbs} lbs marked as loss`,
+      r.splitLbs > 0 && `${r.splitLbs} lbs split to another product`,
+    ].filter(Boolean).join(", ");
+    updates.notes = [updates.notes, `Rework: ${parts}`].filter(Boolean).join(" · ");
   }
   if (Math.abs(y.diffLbs) >= 0.01) {
     const note = `Packing yield ${y.diffLbs > 0 ? "gain" : "loss"}: ${y.diffLbs > 0 ? "+" : ""}${y.diffLbs} lbs (${y.yieldPct}%)`;

@@ -14,7 +14,7 @@ export default function FinalStep({ stage, capKey, stageLabel, resolvedBatches, 
   // ── Packaging yield ── packed weight may be more or less than what came from cooling;
   // any amount > 0 can go to inventory and the gain/loss is shown.
   const isPackagingStage = capKey === "packaging";
-  const { expectedLbs: packTotalLbs, packedLbs: packAllocatedLbs, diffLbs: packDiffLbs, yieldPct: packYieldPct, cook: packCook, reworkLbs: packReworkLbs, movedLbs: packMovedLbs } =
+  const { expectedLbs: packTotalLbs, packedLbs: packAllocatedLbs, diffLbs: packDiffLbs, yieldPct: packYieldPct, cook: packCook, reworkLbs: packReworkLbs, rework: packRework, movedLbs: packMovedLbs } =
     computePackYield(stage, form, product);
   // Everything may be split to another product, leaving nothing packed on this card.
   const packHasOutput = packAllocatedLbs > 0 || packMovedLbs > 0;
@@ -83,12 +83,17 @@ export default function FinalStep({ stage, capKey, stageLabel, resolvedBatches, 
               <span className="text-muted-foreground">{product?.finished_product_unit === "gaylords" ? "Gaylords" : "Cases"} (Finished Product)</span>
               <span className="font-semibold">{form.packages_produced || 0}</span>
             </div>
-            {packReworkLbs > 0 && (
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Rework (held back)</span>
-                <span className="font-semibold">{packReworkLbs.toFixed(2)} lbs</span>
+            {packReworkLbs > 0 && [
+              ["Rework re-cooked on this order", packRework.recookLbs],
+              ["Re-cook loss (25%)", packRework.recookLossLbs],
+              ["Rework marked as loss", packRework.lossLbs],
+              ["Rework split to another product", packRework.splitLbs],
+            ].filter(([, lbs]) => lbs > 0).map(([label, lbs]) => (
+              <div key={label} className="flex justify-between text-sm">
+                <span className="text-muted-foreground">{label}</span>
+                <span className="font-semibold">{lbs.toFixed(2)} lbs</span>
               </div>
-            )}
+            ))}
             <PackYieldSummary
               expectedLbs={packTotalLbs}
               packedLbs={packAllocatedLbs}

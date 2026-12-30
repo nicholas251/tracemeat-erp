@@ -76,6 +76,11 @@
       "default": false,
       "description": "When true, each case weight must be individually recorded at packing stage"
     },
+    "is_sous_vide": {
+      "type": "boolean",
+      "default": false,
+      "description": "When true, this is a sous vide product: rework pulled at packing can be re-cooked on the order, marked as loss, or split to another product"
+    },
     "yield_percent": {
       "type": "number",
       "description": "Yield as a percentage (e.g. 95 means 95% \u2014 1000 lbs in \u2192 950 lbs out)"

@@ -209,6 +209,7 @@ export default function ProductSetupWizard({ open, onClose, onSave }) {
       casing_bucket_name: form.casing_bucket_name || undefined,
       casing_qty_per_batch_lbs: form.casing_qty_per_batch_lbs ? Number(form.casing_qty_per_batch_lbs) : undefined,
       is_hotdog: form.is_hotdog,
+      is_sous_vide: !!form.is_sous_vide,
       hotdog_family: form.hotdog_family || undefined,
       hotdog_length: form.hotdog_length || undefined,
       hotdog_casing: form.hotdog_casing || undefined,
@@ -326,6 +327,14 @@ export default function ProductSetupWizard({ open, onClose, onSave }) {
                    className="w-4 h-4"
                  />
                  <Label htmlFor="is_hotdog" className="mb-0 cursor-pointer">This is a hotdog product</Label>
+                 </div>
+
+                 <div className="flex items-center gap-3 p-3 bg-secondary/50 rounded-md">
+                 <Switch id="is_sous_vide" checked={!!form.is_sous_vide} onCheckedChange={v => up("is_sous_vide", v)} />
+                 <div>
+                   <Label htmlFor="is_sous_vide" className="mb-0 cursor-pointer">Sous vide product</Label>
+                   <p className="text-xs text-muted-foreground">Rework at packing can be re-cooked, marked as loss, or split</p>
+                 </div>
                  </div>
 
                  <div className="flex items-center gap-3 p-3 bg-secondary/50 rounded-md">

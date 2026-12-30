@@ -360,7 +360,7 @@
     },
     "rack_rework": {
       "type": "array",
-      "description": "Sous vide packaging: weight held back from each rack for rework. Rework is left out of the gaylords and finished goods.",
+      "description": "Sous vide packaging: weight pulled from each rack for rework, and what happened to it.",
       "items": {
         "type": "object",
         "properties": {
@@ -381,6 +381,22 @@
           "rework_lbs": {
             "type": "number",
             "description": "Weight pulled from this rack for rework"
+          },
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "recook",
+              "loss",
+              "split"
+            ],
+            "description": "recook = re-cooked and packed on this order, less the re-cook loss; loss = scrapped; split = moved to another product's packing card"
+          },
+          "split_product_id": {
+            "type": "string",
+            "description": "Product the rework was split to"
+          },
+          "split_product_name": {
+            "type": "string"
           }
         }
       }

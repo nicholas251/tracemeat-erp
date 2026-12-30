@@ -12,7 +12,7 @@ import LinkedCookBatchSummary from "./LinkedCookBatchSummary";
 import CarryOverPicker from "./CarryOverPicker";
 import UnfinishedCaseAllocator from "./UnfinishedCaseAllocator";
 import RackReworkPanel from "./wizard/RackReworkPanel";
-import { reworkTotal } from "@/lib/packYield";
+import { reworkBreakdown } from "@/lib/packYield";
 import FieldInput from "./wizard/FieldInput";
 import FinalStepComponent from "./wizard/FinalStep";
 import { ProgressBar, NavButtons } from "./wizard/WizardNav";
@@ -216,8 +216,10 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
   // Varied-weight products: one weight entry per case packed.
   const caseCount = parseInt(form.packages_produced) || 0;
   const carryoverLbs = (form.carryover_records || []).reduce((s, r) => s + (r.lbs || 0), 0);
-  // Rework held back from racks (sous vide) never reaches a gaylord or case.
-  const reworkLbs = reworkTotal(form.rack_rework);
+  // Rework that leaves this card: marked as loss, split to another product, or lost in
+  // the re-cook. Re-cooked rework itself stays and is packed here.
+  const reworkLbs = reworkBreakdown(form.rack_rework).removedLbs;
+  const reworkNeedsProduct = (form.rack_rework || []).some(r => r.disposition === "split" && !r.split_product_id);
   const effectiveInputLbs = Math.max(0, (stage?.input_qty_lbs || 0) + carryoverLbs - reworkLbs);
   const mainCaseLbs = (Number(form.packages_produced) || 0) * caseWeightLbs;
   const splitLbs = (form.finished_product_splits || []).reduce((s, sp) => {
@@ -276,7 +278,7 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
   const linkNeedsNote = isLinking && linkWeightIsOff(stage, form) && !form.link_weight_override_note?.trim();
   const canProceed = (isLinking ? (!!cookBatch && casingOk && !linkNeedsNote)
      : isRacking ? ((cookPlan?.racks?.some(r => r.released) || !!cookPlan?.carriedPartial) && (!isRawRacking || !!form.protein_bucket_id))
-     : isPackaging ? (caseCount > 0 || form.unfinished_allocated || splitLbs > 0) && (packagingRemainderLbs <= 0.001 || !!form.unfinished_allocated || !!form.remainder_is_loss) && caseWeights.slice(0, caseCount).filter(c => c?.weight_lbs > 0).length === caseCount
+     : isPackaging ? !reworkNeedsProduct && (caseCount > 0 || form.unfinished_allocated || splitLbs > 0) && (packagingRemainderLbs <= 0.001 || !!form.unfinished_allocated || !!form.remainder_is_loss) && caseWeights.slice(0, caseCount).filter(c => c?.weight_lbs > 0).length === caseCount
      : isMixerInputs ? (!!form.pork_lot_confirmed && (stage?.binder_lot_number ? !!form.binder_lot_confirmed : false))
      : isCookStage ? (cookTempEntered && (!cookTempTooLow || tempInitials) && !cookNeedsBatch)
      : isChillStage ? (chillTempEntered && (!chillTempTooHigh || tempInitials))
@@ -311,13 +313,14 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
         />
       )}
 
-      {capKey === "packaging" && stepDef.id === "packaging" && (
+      {capKey === "packaging" && stepDef.id === "packaging" && product?.is_sous_vide && (
         <RackReworkPanel
           stage={stage}
           value={form.rack_rework || []}
+          products={compatibleHotdogProducts}
           onChange={rows => {
             // Rework comes out of the weight available to pack, so lower the count if needed.
-            const maxCases = Math.max(0, Math.floor(((stage?.input_qty_lbs || 0) + carryoverLbs - reworkTotal(rows) - splitLbs + 0.001) / (caseWeightLbs || 1)));
+            const maxCases = Math.max(0, Math.floor(((stage?.input_qty_lbs || 0) + carryoverLbs - reworkBreakdown(rows).removedLbs - splitLbs + 0.001) / (caseWeightLbs || 1)));
             setForm(f => ({
               ...f,
               rack_rework: rows,
@@ -335,7 +338,7 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
              field={field.disabledWhen ? { ...field, disabled: field.disabledWhen(form) }
                // Live packing math: follows the rework and count as they are entered.
                : capKey === "packaging" && field.key === "packages_produced" && caseWeightLbs > 0
-                 ? { ...field, hint: `${effectiveInputLbs.toFixed(2)} lbs to pack${reworkLbs > 0 ? ` after ${reworkLbs.toFixed(2)} lbs rework` : ""} · ${Number(form.packages_produced) || 0} entered = ${mainCaseLbs.toFixed(2)} lbs · ${packagingRemainderLbs.toFixed(2)} lbs remainder` }
+                 ? { ...field, hint: `${effectiveInputLbs.toFixed(2)} lbs to pack${reworkLbs > 0 ? ` after ${reworkLbs.toFixed(2)} lbs out for rework` : ""} · ${Number(form.packages_produced) || 0} entered = ${mainCaseLbs.toFixed(2)} lbs · ${packagingRemainderLbs.toFixed(2)} lbs remainder` }
                  : field}
              value={form[field.key]}
              casingBuckets={casingBuckets}

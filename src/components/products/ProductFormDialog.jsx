@@ -451,6 +451,13 @@ export default function ProductFormDialog({ open, onClose, onSave, product, flow
               </div>
               <div className="space-y-2 md:col-span-2 flex items-center justify-between rounded-lg border border-border p-3">
                 <div>
+                  <Label>Sous Vide Product</Label>
+                  <p className="text-xs text-muted-foreground mt-0.5">Rework at packing can be re-cooked, marked as loss, or split</p>
+                </div>
+                <Switch checked={form.is_sous_vide || false} onCheckedChange={v => update("is_sous_vide", v)} />
+              </div>
+              <div className="space-y-2 md:col-span-2 flex items-center justify-between rounded-lg border border-border p-3">
+                <div>
                   <Label>Hot Dog Product</Label>
                   <p className="text-xs text-muted-foreground mt-0.5">Enable to set family and specs</p>
                 </div>

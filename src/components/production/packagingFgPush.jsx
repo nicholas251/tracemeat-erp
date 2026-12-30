@@ -158,8 +158,12 @@ export async function pushPackagingToFinishedGoods({ stage, updates, form, query
 
   // A split finishes this product's job: open a packing card for each product it was
   // split into, carrying the weight and the lots it came from.
-  if (splits && splits.length > 0) {
-    const parsedSplits = splits.map(s => typeof s === 'string' ? JSON.parse(s) : s);
+  // Rework split to another product moves the same way.
+  const reworkSplits = (form.rack_rework || [])
+    .filter(r => r.disposition === "split" && r.split_product_id && r.rework_lbs > 0)
+    .map(r => ({ product_id: r.split_product_id, product_name: r.split_product_name, lbs: r.rework_lbs }));
+  const parsedSplits = [...(splits || []).map(s => typeof s === 'string' ? JSON.parse(s) : s), ...reworkSplits];
+  if (parsedSplits.length > 0) {
     await openSplitPackagingJobs({ stage, mainProduct: productData, splits: parsedSplits, expiryDate, componentLots });
   }
 
