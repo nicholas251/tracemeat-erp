@@ -62,10 +62,12 @@ export default function StageWizard({ stage, open, onClose, onCompleted, startBa
   const usesStandardLots = !!wizardOrder?.uses_standard_lots;
 
   const { data: product } = useQuery({
-    queryKey: ["wizardProduct", stage?.order_id],
+    queryKey: ["wizardProduct", stage?.order_id, stage?.split_product_id],
     queryFn: async () => {
-      if (!wizardOrder?.product_id) return null;
-      const products = await base44.entities.Product.filter({ id: wizardOrder.product_id });
+      // A split card packs the product it was split into, not the order's own product.
+      const productId = stage?.split_product_id || wizardOrder?.product_id;
+      if (!productId) return null;
+      const products = await base44.entities.Product.filter({ id: productId });
       return products[0] || null;
     },
     enabled: open && !!stage && !!wizardOrder,

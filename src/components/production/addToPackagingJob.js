@@ -28,7 +28,8 @@ export async function addCoolingBatchToPackagingJob({ stage, packFlowStep, coole
 
   // Open job = not finished (started or not), holding real product (skips the empty
   // placeholder stub). Later cooling batches join it so an order packs on one card.
-  const job = packStages.find(s => ["available", "in_progress"].includes(s.status) && (s.input_qty_lbs || 0) > 0);
+  // A split product's card is never joined: it packs a different product.
+  const job = packStages.find(s => ["available", "in_progress"].includes(s.status) && (s.input_qty_lbs || 0) > 0 && !s.split_product_id);
 
   if (job) {
     const existing = (job.sub_batches || []).length

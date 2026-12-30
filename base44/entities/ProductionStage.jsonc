@@ -88,6 +88,18 @@
       "type": "string",
       "description": "For racking stages: the ID of the tumble ProductionStage that released this racking card. Lets the TumbleWizard seed only racking cards produced by THIS tumble stage, so opening one tumble card never reads another tumble card's batches and falsely auto-completes."
     },
+    "split_product_id": {
+      "type": "string",
+      "description": "For packaging stages opened by a split: the Product this card packs instead of the order's own product."
+    },
+    "split_from_stage_id": {
+      "type": "string",
+      "description": "For packaging stages opened by a split: the packaging ProductionStage the weight was split from. Follow it back to trace a chain of splits."
+    },
+    "split_from_product_name": {
+      "type": "string",
+      "description": "Name of the product this split card's weight came from, for display"
+    },
     "batch_tag": {
       "type": "string",
       "description": "Stable per-blend-batch tag (e.g. blend-batch-1) used to pair chopping/mixer/linking stages across steps in the kielbasa flow"

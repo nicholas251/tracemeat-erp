@@ -44,6 +44,11 @@ export function IntroStep({ stage, capKey, stageLabel, resolvedBatches, measureS
               ? "Select released racks to load into an oven and build a cook batch."
               : <><span className="font-semibold text-foreground">{stage?.input_qty_lbs} lbs</span> entering this stage</>}
           </p>
+          {stage?.split_from_product_name && (
+            <p className="text-xs text-muted-foreground mt-1">
+              Split from <span className="font-semibold text-foreground">{stage.split_from_product_name}</span>
+            </p>
+          )}
         </div>
 
         {capKey === "chopping" && <BlendInputSummary stage={stage} />}
@@ -217,7 +222,7 @@ export function MeasureStep({ stepDef, stepIndex, totalSteps, progressPct, form,
   const mainCaseLbs = (Number(form.packages_produced) || 0) * caseWeightLbs;
   const splitLbs = (form.finished_product_splits || []).reduce((s, sp) => {
     const parsed = typeof sp === "string" ? JSON.parse(sp) : sp;
-    return s + ((Number(parsed.quantity_cases) || 0) * (parsed.case_weight_lbs || 0));
+    return s + (Number(parsed.lbs) || 0);
   }, 0);
   const packagingRemainderLbs = Math.max(0, parseFloat((effectiveInputLbs - mainCaseLbs - splitLbs).toFixed(2)));
   // If the operator changes cases/splits/carry-over after parking a remainder, the stored

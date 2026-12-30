@@ -8,15 +8,18 @@ export function computePackYield(stage, form, product) {
   const carryoverLbs = (form.carryover_records || []).reduce((s, r) => s + (r.lbs || 0), 0);
   // Rework is set aside before packing, so it is not expected in inventory.
   const reworkLbs = parseFloat(reworkTotal(form.rack_rework).toFixed(2));
-  const expectedLbs = parseFloat(Math.max(0, (stage?.input_qty_lbs || 0) + carryoverLbs - reworkLbs).toFixed(2));
-  const originalLbs = (Number(form.packages_produced) || 0) * (product?.case_weight_lbs || 0);
+  // Weight split to another product leaves this job: it is packed and counted on that
+  // product's own packing card.
   const splits = Array.isArray(form.finished_product_splits) ? form.finished_product_splits : [];
-  const splitLbs = splits.reduce((s, raw) => {
+  const movedLbs = parseFloat(splits.reduce((s, raw) => {
     const sp = typeof raw === "string" ? JSON.parse(raw) : raw;
-    return s + ((Number(sp?.quantity_cases) || 0) * (Number(sp?.case_weight_lbs) || 0));
-  }, 0);
+    return s + (Number(sp?.lbs) || 0);
+  }, 0).toFixed(2));
+  const cookedInLbs = (stage?.input_qty_lbs || 0) - movedLbs;
+  const expectedLbs = parseFloat(Math.max(0, cookedInLbs + carryoverLbs - reworkLbs).toFixed(2));
+  const originalLbs = (Number(form.packages_produced) || 0) * (product?.case_weight_lbs || 0);
   const unfinishedLbs = form.unfinished_allocated ? (Number(form.unfinished_remainder_lbs) || 0) : 0;
-  const packedLbs = parseFloat((originalLbs + splitLbs + unfinishedLbs).toFixed(2));
+  const packedLbs = parseFloat((originalLbs + unfinishedLbs).toFixed(2));
   const diffLbs = parseFloat((packedLbs - expectedLbs).toFixed(2));
   const yieldPct = expectedLbs > 0 ? parseFloat(((packedLbs / expectedLbs) * 100).toFixed(1)) : 0;
   // Cook yield vs set point: back out the raw oven weight from the cooled weight
@@ -24,8 +27,8 @@ export function computePackYield(stage, form, product) {
   // Carry-over is excluded — it wasn't cooked in this run.
   const setYield = Number(product?.yield_percent) || 0;
   let cook = null;
-  if (setYield > 0 && (stage?.input_qty_lbs || 0) > 0) {
-    const rawLbs = (stage.input_qty_lbs) / (setYield / 100);
+  if (setYield > 0 && cookedInLbs > 0) {
+    const rawLbs = cookedInLbs / (setYield / 100);
     const actualYield = ((packedLbs + reworkLbs - carryoverLbs) / rawLbs) * 100;
     cook = {
       rawLbs: parseFloat(rawLbs.toFixed(2)),
@@ -37,7 +40,7 @@ export function computePackYield(stage, form, product) {
       deltaPts: parseFloat((actualYield - setYield).toFixed(1)),
     };
   }
-  return { expectedLbs, packedLbs, diffLbs, yieldPct, cook, reworkLbs };
+  return { expectedLbs, packedLbs, diffLbs, yieldPct, cook, reworkLbs, movedLbs };
 }
 
 // Stamps the actual packed weight on the stage and notes any gain/loss.

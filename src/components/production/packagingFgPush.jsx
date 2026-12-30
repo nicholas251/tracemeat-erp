@@ -1,5 +1,6 @@
 import { base44 } from "@/api/base44Client";
 import { localDateStr, addDaysStr } from "@/lib/localDate";
+import { openSplitPackagingJobs } from "./splitPackagingJobs";
 
 // ── Packaging → Finished Goods push ──────────────────────────────────────────
 // Extracted from StageWizard.handleComplete to keep that file editable. Pushes the
@@ -65,117 +66,9 @@ export async function pushPackagingToFinishedGoods({ stage, updates, form, query
     expiryDate = chillingStage?.expiry_date || null;
   }
 
-  // Helper function to distribute lots across products.
-  // IMPORTANT: multiple splits can target the SAME product. We must not re-read the
-  // FinishedGoodsBucket fresh on each iteration (a stale read would make the 2nd split
-  // overwrite the 1st). Instead we cache each bucket the first time we touch it and keep
-  // mutating that cached copy, persisting the accumulated result.
-  const distributeToProducts = async (splitConfigs) => {
-    const bucketCache = {}; // product_id -> { record, isNew }
-    for (const splitConfig of splitConfigs) {
-      const targetProductId = splitConfig.product_id;
-      const productData = await base44.entities.Product.filter({ id: targetProductId }).then(r => r?.[0]);
-      const caseWeightLbs = productData?.case_weight_lbs || 0;
-      const splitLbs = (Number(splitConfig.quantity_cases) || 0) * caseWeightLbs;
-
-      if (splitLbs <= 0) continue;
-
-      const shelfLifeDays = productData?.shelf_life_days || null;
-
-      // Each split uses ITS OWN product's shelf life, counted from the same start date as
-      // the original product (the day it was cooled). Falls back to the run's expiry only
-      // when the split product has no shelf life set.
-      let splitExpiryDate = expiryDate;
-      if (shelfLifeDays) {
-        const mainShelfDays = Number(productData0?.shelf_life_days) || 0;
-        const startDate = expiryDate && mainShelfDays
-          ? new Date(`${addDaysStr(-mainShelfDays, new Date(`${expiryDate}T00:00:00`))}T00:00:00`)
-          : today;
-        splitExpiryDate = addDaysStr(shelfLifeDays, startDate);
-      }
-
-      // Calculate cases for this split — use the quantity_cases directly from the split config
-      const casesProduced = Number(splitConfig.quantity_cases) || 0;
-
-      // Create a unique lot number for each split
-      const splitLotNumber = `${baseFgLot}-${productData?.sku || "SPLIT"}`.slice(0, 50);
-
-      // 1. Push into FinishedGoodsBucket (find or create) — use the cache so repeated
-      //    splits for the same product accumulate instead of overwriting each other.
-      const lotEntry = {
-        lot_number: splitLotNumber,
-        production_date: today_str,
-        expiry_date: splitExpiryDate,
-        quantity_lbs: parseFloat(splitLbs.toFixed(2)),
-        cases: casesProduced,
-        order_number: order.order_number || "",
-        ...fgLink,
-        status: "available",
-      };
-
-      if (!bucketCache[targetProductId]) {
-        const existingBuckets = await base44.entities.FinishedGoodsBucket.filter({ product_id: targetProductId });
-        bucketCache[targetProductId] = existingBuckets[0]
-          ? { record: { ...existingBuckets[0], lots: [...(existingBuckets[0].lots || [])] }, isNew: false }
-          : {
-              record: {
-                product_id: targetProductId || "",
-                product_name: productData?.name || splitConfig.product_name || "",
-                sku: productData?.sku || "",
-                product_number: productData?.product_number || "",
-                category: productData?.category || "",
-                quantity_lbs: 0,
-                cases_on_hand: 0,
-                case_weight_lbs: caseWeightLbs,
-                lots: [],
-                status: "active",
-              },
-              isNew: true,
-            };
-      }
-
-      const cached = bucketCache[targetProductId];
-      cached.record.quantity_lbs = parseFloat(((cached.record.quantity_lbs || 0) + splitLbs).toFixed(2));
-      cached.record.cases_on_hand = (cached.record.cases_on_hand || 0) + casesProduced;
-      cached.record.lots = [...(cached.record.lots || []), lotEntry];
-
-      // 2. Also create InventoryItem for lot-level traceability
-      await base44.entities.InventoryItem.create({
-        product_id: targetProductId || "",
-        product_name: productData?.name || splitConfig.product_name || "",
-        sku: productData?.sku || "",
-        batch_id: stage.order_id,
-        batch_number: order.order_number || "",
-        lot_number: splitLotNumber,
-        ...fgLink,
-        component_lots: componentLots,
-        quantity_lbs: parseFloat(splitLbs.toFixed(2)),
-        original_quantity_lbs: parseFloat(splitLbs.toFixed(2)),
-        status: "available",
-        production_date: today_str,
-        expiry_date: splitExpiryDate,
-        notes: `Split from packaging stage. Cook batch: ${stage.cook_batch_lot || stage.input_lot_number || ""}`,
-      });
-    }
-
-    // Persist all accumulated bucket changes once per product (create or update).
-    for (const { record, isNew } of Object.values(bucketCache)) {
-      if (isNew) {
-        await base44.entities.FinishedGoodsBucket.create(record);
-      } else {
-        await base44.entities.FinishedGoodsBucket.update(record.id, {
-          quantity_lbs: record.quantity_lbs,
-          cases_on_hand: record.cases_on_hand,
-          lots: record.lots,
-        });
-      }
-    }
-  };
-
-  // Always create FG for original product with packages_produced cases
-  const targetProductId = order.product_id;
+  // A split card packs the product it was split into; otherwise the order's own product.
+  const targetProductId = stage.split_product_id || order.product_id;
   const productData = await base44.entities.Product.filter({ id: targetProductId }).then(r => r?.[0]);
-  const productData0 = productData; // the order's own product, read by the split helper above
   const shelfLifeDays = productData?.shelf_life_days || null;
   const caseWeightLbs = productData?.case_weight_lbs || 1;
 
@@ -191,6 +84,9 @@ export async function pushPackagingToFinishedGoods({ stage, updates, form, query
     const orderDigits = (order.order_number || "").replace(/\D/g, "").slice(-4).padStart(4, "0");
     baseFgLot = `${m}${d}${y.slice(2)}-${orderDigits}`;
   }
+  // A split product's lot is kept apart from the original product's lot on the same order.
+  if (stage.split_product_id) baseFgLot = `${baseFgLot}-${productData?.sku || "SPLIT"}`.slice(0, 50);
+  const fgNote = `${stage.split_product_id ? "Split from packaging stage" : "Created from packaging stage"}. Cook batch: ${stage.cook_batch_lot || stage.input_lot_number || ""}`;
 
   const casesProduced = Number(packagesProduced) || 0;
   const actualOutputLbs = casesProduced * caseWeightLbs;
@@ -256,14 +152,15 @@ export async function pushPackagingToFinishedGoods({ stage, updates, form, query
     status: "available",
     production_date: today_str,
     expiry_date: expiryDate,
-    notes: `Created from packaging stage. Cook batch: ${stage.cook_batch_lot || stage.input_lot_number || ""}`,
+    notes: fgNote,
   });
   }
 
-  // If splits exist, also distribute to split products
+  // A split finishes this product's job: open a packing card for each product it was
+  // split into, carrying the weight and the lots it came from.
   if (splits && splits.length > 0) {
     const parsedSplits = splits.map(s => typeof s === 'string' ? JSON.parse(s) : s);
-    await distributeToProducts(parsedSplits);
+    await openSplitPackagingJobs({ stage, mainProduct: productData, splits: parsedSplits, expiryDate, componentLots });
   }
 
   // ── Unfinished case carry-over ──────────────────────────────────────────────

@@ -14,9 +14,10 @@ export default function FinalStep({ stage, capKey, stageLabel, resolvedBatches, 
   // ── Packaging yield ── packed weight may be more or less than what came from cooling;
   // any amount > 0 can go to inventory and the gain/loss is shown.
   const isPackagingStage = capKey === "packaging";
-  const { expectedLbs: packTotalLbs, packedLbs: packAllocatedLbs, diffLbs: packDiffLbs, yieldPct: packYieldPct, cook: packCook, reworkLbs: packReworkLbs } =
+  const { expectedLbs: packTotalLbs, packedLbs: packAllocatedLbs, diffLbs: packDiffLbs, yieldPct: packYieldPct, cook: packCook, reworkLbs: packReworkLbs, movedLbs: packMovedLbs } =
     computePackYield(stage, form, product);
-  const packHasOutput = packAllocatedLbs > 0;
+  // Everything may be split to another product, leaving nothing packed on this card.
+  const packHasOutput = packAllocatedLbs > 0 || packMovedLbs > 0;
 
   const releasedRacks = isRacking && cookPlan?.racks ? cookPlan.racks.filter(r => r.released) : [];
   const releasedLbs = parseFloat(releasedRacks.reduce((s, r) => s + (r.lbs || 0), 0).toFixed(2));
@@ -97,13 +98,13 @@ export default function FinalStep({ stage, capKey, stageLabel, resolvedBatches, 
             {packCook && packAllocatedLbs > 0 && <CookLossVariance cook={packCook} />}
             {form.finished_product_splits && Array.isArray(form.finished_product_splits) && form.finished_product_splits.length > 0 && (
               <div className="space-y-1 pt-1">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Split Into Products</p>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Split: new packing cards</p>
                 {form.finished_product_splits.map((split, i) => {
                   const splitData = typeof split === 'string' ? JSON.parse(split) : split;
                   return (
                     <div key={i} className="flex items-center justify-between bg-white/60 rounded px-2.5 py-1.5 text-xs">
                       <span className="font-semibold">{splitData?.product_name || 'Unknown'}</span>
-                      <span className="text-muted-foreground">{splitData?.quantity_cases || 0} cases</span>
+                      <span className="text-muted-foreground">{(Number(splitData?.lbs) || 0).toFixed(2)} lbs</span>
                     </div>
                   );
                 })}
