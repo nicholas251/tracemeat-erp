@@ -15,6 +15,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { isUserAdminOrSupervisor } from "@/lib/accessControl";
 import { useEntitySync } from "@/hooks/useEntitySync";
 import { restoreOrderInventory } from "@/lib/restoreOrderInventory";
+import FinishShortButton from "@/components/production-orders/FinishShortButton";
 import { orderMaterialNeeds } from "@/lib/orderMaterialNeeds";
 import { flattenBatchSizes } from "@/lib/flattenStage";
 
@@ -348,6 +349,7 @@ export default function ProductionOrders() {
                             <ArchiveRestore className="w-3.5 h-3.5" /> Restore
                           </Button>
                         )}
+                        <FinishShortButton order={order} />
                         <Button size="sm" variant="outline" onClick={() => { setEditingOrder(order); setShowForm(true); }} className="h-8 w-8 p-0">
                           <Pencil className="w-3.5 h-3.5" />
                         </Button>
