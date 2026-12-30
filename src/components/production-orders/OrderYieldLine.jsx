@@ -1,6 +1,8 @@
 import React from "react";
 
 const isOven = (key = "") => key.includes("cook") || key === "ovencooling";
+// The sous vide pack step loads raw product onto racks before the cook, so it is not packing out.
+const isPackOut = (key = "") => key.includes("pack") && key !== "sous_vide_pack";
 const lbs = (n) => Math.round(n).toLocaleString();
 
 // Actual yield for a finished order: weight packed out vs raw weight into the oven.
@@ -8,7 +10,7 @@ const lbs = (n) => Math.round(n).toLocaleString();
 export default function OrderYieldLine({ stages, carryInLbs = 0, setYield }) {
   const done = stages.filter(s => s.status === "completed");
   const rawLbs = done.filter(s => isOven(s.capability_key)).reduce((s, st) => s + (st.input_qty_lbs || 0), 0);
-  const packedLbs = done.filter(s => s.capability_key?.includes("pack")).reduce((s, st) => s + (st.output_qty_lbs || 0), 0) - carryInLbs;
+  const packedLbs = done.filter(s => isPackOut(s.capability_key)).reduce((s, st) => s + (st.output_qty_lbs || 0), 0) - carryInLbs;
   if (rawLbs <= 0 || packedLbs <= 0) return null;
 
   const yieldPct = (packedLbs / rawLbs) * 100;

@@ -11,7 +11,7 @@ async function loadActualYields() {
   const done = { order_id: { $in: ids }, status: "completed" };
   const [cook, pack, carryIns] = await Promise.all([
     base44.entities.ProductionStage.aggregate({ query: { ...done, capability_key: { $regex: "cook|ovencooling" } }, groupBy: "order_id", sum: ["input_qty_lbs"] }),
-    base44.entities.ProductionStage.aggregate({ query: { ...done, capability_key: { $regex: "pack" } }, groupBy: "order_id", sum: ["output_qty_lbs"] }),
+    base44.entities.ProductionStage.aggregate({ query: { ...done, capability_key: { $regex: "pack", $ne: "sous_vide_pack" } }, groupBy: "order_id", sum: ["output_qty_lbs"] }),
     base44.entities.UnfinishedCase.filter({ consumed_order_id: { $in: ids } }),
   ]);
   const raw = Object.fromEntries(cook.rows.map(r => [r.order_id, r.sum_input_qty_lbs || 0]));
