@@ -113,7 +113,9 @@ export default function SousVidePackWizard({ stage, open, onClose, onCompleted }
     staleTime: Infinity,
   });
 
-  const blendBuckets = product?.blend_ingredients || [];
+  // The meat comes first: racks are weighed out of the protein lot, never a seasoning.
+  const blendBuckets = [...(product?.blend_ingredients || [])]
+    .sort((a, b) => (a.category === "protein" ? 0 : 1) - (b.category === "protein" ? 0 : 1));
 
   const { data: allProteinBuckets = [] } = useQuery({
     queryKey: ["proteinBuckets"],
